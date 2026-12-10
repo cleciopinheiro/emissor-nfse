@@ -18,6 +18,7 @@ class NotaFiscalResource extends JsonResource
             'empresa' => [
                 'id' => $this->empresa->id,
                 'razao_social' => $this->empresa->razao_social,
+                'nome_fantasia' => $this->empresa->nome_fantasia,
                 'cnpj_formatado' => Documento::formatar($this->empresa->cnpj),
             ],
             'serie_dps' => $this->serie_dps,

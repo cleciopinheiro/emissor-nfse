@@ -114,6 +114,25 @@ class NotaFiscalApiTest extends TestCase
         $this->getJson('/api/notas-fiscais?status=rejeitada')->assertJsonCount(1, 'data');
     }
 
+    public function test_resumo_conta_por_status_e_soma_apenas_autorizadas(): void
+    {
+        $outra = Empresa::factory()->create();
+
+        $this->postJson('/api/notas-fiscais', $this->payload(['valor_servicos' => 1000]));
+        $this->postJson('/api/notas-fiscais', $this->payload(['valor_servicos' => 500]));
+        $this->postJson('/api/notas-fiscais', $this->payload(['valor_servicos' => 150000])); // rejeitada
+        $this->postJson('/api/notas-fiscais', $this->payload(['empresa_id' => $outra->id]));
+
+        $this->getJson("/api/notas-fiscais/resumo?empresa_id={$this->empresa->id}&status=rejeitada")
+            ->assertOk()
+            ->assertJsonPath('data.total', 3)
+            ->assertJsonPath('data.por_status.autorizada', 2)
+            ->assertJsonPath('data.por_status.rejeitada', 1)
+            ->assertJsonPath('data.por_status.cancelada', 0)
+            ->assertJsonPath('data.valor_autorizado', 1500)
+            ->assertJsonPath('data.iss_autorizado', 75);
+    }
+
     public function test_nao_exclui_empresa_com_notas(): void
     {
         $this->postJson('/api/notas-fiscais', $this->payload());

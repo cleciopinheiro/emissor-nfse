@@ -9,6 +9,8 @@ Route::get('opcoes', OpcoesController::class);
 
 Route::apiResource('empresas', EmpresaController::class);
 
+// Antes do apiResource, para "resumo" não ser interpretado como {notaFiscal}.
+Route::get('notas-fiscais/resumo', [NotaFiscalController::class, 'resumo']);
 Route::apiResource('notas-fiscais', NotaFiscalController::class)
     ->only(['index', 'store', 'show'])
     ->parameters(['notas-fiscais' => 'notaFiscal']);

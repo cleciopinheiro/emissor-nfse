@@ -9,6 +9,7 @@ use App\Http\Resources\NotaFiscalResource;
 use App\Models\NotaFiscal;
 use App\Services\DanfsePdf;
 use App\Services\EmissaoNotaService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -21,24 +22,60 @@ class NotaFiscalController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
-        $filtros = $request->validate([
+        $filtros = $this->validarFiltros($request);
+
+        $notas = $this->consultaFiltrada($filtros)
+            ->with('empresa')
+            ->when($filtros['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->latest('id')
+            ->paginate($filtros['por_pagina'] ?? 10);
+
+        return NotaFiscalResource::collection($notas);
+    }
+
+    /**
+     * Totais por status e valores autorizados, respeitando os filtros de empresa e busca.
+     * O filtro de status é ignorado de propósito: o resumo mostra a distribuição entre eles.
+     */
+    public function resumo(Request $request): JsonResponse
+    {
+        $filtros = $this->validarFiltros($request);
+
+        $porStatus = $this->consultaFiltrada($filtros)
+            ->selectRaw('status, count(*) as quantidade, sum(valor_servicos) as valor, sum(valor_iss) as iss')
+            ->groupBy('status')
+            ->get()
+            ->keyBy(fn ($linha) => $linha->status->value);
+
+        $autorizadas = $porStatus->get(StatusNota::Autorizada->value);
+
+        return response()->json(['data' => [
+            'total' => (int) $porStatus->sum('quantidade'),
+            'por_status' => collect(StatusNota::cases())->mapWithKeys(fn (StatusNota $s) => [
+                $s->value => (int) ($porStatus->get($s->value)?->quantidade ?? 0),
+            ]),
+            'valor_autorizado' => round((float) ($autorizadas?->valor ?? 0), 2),
+            'iss_autorizado' => round((float) ($autorizadas?->iss ?? 0), 2),
+        ]]);
+    }
+
+    private function validarFiltros(Request $request): array
+    {
+        return $request->validate([
             'empresa_id' => ['nullable', 'integer'],
             'status' => ['nullable', Rule::enum(StatusNota::class)],
             'busca' => ['nullable', 'string', 'max:100'],
             'por_pagina' => ['nullable', 'integer', 'between:5,100'],
         ]);
+    }
 
-        $notas = NotaFiscal::query()
-            ->with('empresa')
+    private function consultaFiltrada(array $filtros): Builder
+    {
+        return NotaFiscal::query()
             ->when($filtros['empresa_id'] ?? null, fn ($q, $id) => $q->where('empresa_id', $id))
-            ->when($filtros['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filtros['busca'] ?? null, fn ($q, $busca) => $q->where(fn ($q) => $q
                 ->whereLike('tomador_nome', "%{$busca}%")
-                ->when(ctype_digit($busca), fn ($q) => $q->orWhere('numero_nfse', (int) $busca))))
-            ->latest('id')
-            ->paginate($filtros['por_pagina'] ?? 10);
-
-        return NotaFiscalResource::collection($notas);
+                ->when(ctype_digit($busca), fn ($q) => $q->orWhere('numero_nfse', (int) $busca))));
     }
 
     public function store(EmitirNotaRequest $request): JsonResponse
