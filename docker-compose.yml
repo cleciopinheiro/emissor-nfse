@@ -1,0 +1,62 @@
+name: emissor-nfse
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: emissor_nfse
+      POSTGRES_USER: emissor
+      POSTGRES_PASSWORD: emissor
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U emissor -d emissor_nfse"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # API Laravel (PHP-FPM). Na primeira execução instala as dependências, roda migrations e seeders.
+  app:
+    build: ./backend
+    image: emissor-nfse-backend
+    environment:
+      CONTAINER_ROLE: app
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 30s
+
+  # Worker da fila: processa as notas no emissor simulado.
+  queue:
+    image: emissor-nfse-backend
+    environment:
+      CONTAINER_ROLE: queue
+    user: www-data
+    command: ["php", "artisan", "queue:work", "--tries=3", "--sleep=1"]
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Nginx: serve o Angular compilado e encaminha /api para o PHP-FPM.
+  web:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  db-data:

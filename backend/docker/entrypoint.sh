@@ -22,6 +22,11 @@ if [ "${CONTAINER_ROLE:-app}" = "app" ]; then
     php artisan migrate --force
     php artisan db:seed --force
 
+    # O PHP-FPM e o worker rodam como www-data: precisam escrever em storage/ (logs, cache de fontes do PDF).
+    mkdir -p storage/fonts
+    chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
+    chmod -R ug+rwX storage bootstrap/cache 2>/dev/null || true
+
     touch /tmp/ready
 fi
 
