@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('opcoes', OpcoesController::class);
 Route::get('monitoramento', [MonitoramentoController::class, 'painel']);
+Route::get('monitoramento/historico', [MonitoramentoController::class, 'historico']);
 
 Route::apiResource('empresas', EmpresaController::class);
 
@@ -22,3 +23,4 @@ Route::controller(NotaFiscalController::class)->prefix('notas-fiscais/{notaFisca
     Route::get('xml', 'xml');
 });
 Route::get('notas-fiscais/{notaFiscal}/eventos', [MonitoramentoController::class, 'linhaDoTempo']);
+Route::get('notas-fiscais/{notaFiscal}/eventos/log', [MonitoramentoController::class, 'log']);

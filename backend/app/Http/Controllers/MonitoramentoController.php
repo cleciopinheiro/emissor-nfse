@@ -4,13 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Enums\EtapaEmissao;
 use App\Enums\StatusNota;
+use App\Http\Resources\HistoricoEmissaoResource;
 use App\Http\Resources\NotaFiscalEventoResource;
 use App\Http\Resources\NotaFiscalResource;
 use App\Models\NotaFiscal;
 use App\Models\NotaFiscalEvento;
 use App\Support\SinalWorker;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class MonitoramentoController extends Controller
 {
@@ -61,6 +66,42 @@ class MonitoramentoController extends Controller
     }
 
     /**
+     * Histórico de emissões: todas as notas com o resumo do seu log (etapas, início, fim e duração).
+     */
+    public function historico(Request $request): AnonymousResourceCollection
+    {
+        $filtros = $request->validate([
+            'nota_id' => ['nullable', 'integer'],
+            'empresa_id' => ['nullable', 'integer'],
+            'status' => ['nullable', Rule::enum(StatusNota::class)],
+            'busca' => ['nullable', 'string', 'max:100'],
+            'data_inicio' => ['nullable', 'date'],
+            'data_fim' => ['nullable', 'date', 'after_or_equal:data_inicio'],
+            'por_pagina' => ['nullable', 'integer', 'between:5,100'],
+        ]);
+
+        $notas = NotaFiscal::query()
+            ->with('empresa')
+            ->withCount('eventos')
+            ->withMin('eventos as inicio_processo', 'ocorrido_em')
+            ->withMax('eventos as fim_processo', 'ocorrido_em')
+            ->when($filtros['nota_id'] ?? null, fn ($q, $id) => $q->whereKey($id))
+            ->when($filtros['empresa_id'] ?? null, fn ($q, $id) => $q->where('empresa_id', $id))
+            ->when($filtros['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($filtros['data_inicio'] ?? null, fn ($q, $data) => $q->whereDate('data_emissao', '>=', $data))
+            ->when($filtros['data_fim'] ?? null, fn ($q, $data) => $q->whereDate('data_emissao', '<=', $data))
+            ->when($filtros['busca'] ?? null, fn ($q, $busca) => $q->where(fn ($q) => $q
+                ->whereLike('tomador_nome', "%{$busca}%")
+                ->when(ctype_digit($busca), fn ($q) => $q
+                    ->orWhere('numero_nfse', (int) $busca)
+                    ->orWhere('numero_dps', (int) $busca))))
+            ->latest('id')
+            ->paginate($filtros['por_pagina'] ?? 15);
+
+        return HistoricoEmissaoResource::collection($notas);
+    }
+
+    /**
      * Linha do tempo de uma nota, com a duração entre as etapas.
      */
     public function linhaDoTempo(NotaFiscal $notaFiscal): JsonResponse
@@ -80,6 +121,38 @@ class MonitoramentoController extends Controller
             'duracao_total_ms' => $eventos->last()?->desde_inicio_ms,
             'eventos' => NotaFiscalEventoResource::collection($eventos),
         ]]);
+    }
+
+    /**
+     * Log completo da emissão em texto puro, para download ou leitura no terminal.
+     */
+    public function log(NotaFiscal $notaFiscal): Response
+    {
+        $notaFiscal->load('empresa');
+        $cabecalho = [
+            "# Log de emissão - DPS {$notaFiscal->serie_dps}/{$notaFiscal->numero_dps}"
+                .($notaFiscal->numero_nfse ? " - NFS-e nº {$notaFiscal->numero_nfse}" : ''),
+            "# Prestador: {$notaFiscal->empresa->razao_social}",
+            "# Tomador: {$notaFiscal->tomador_nome}",
+            "# Status atual: {$notaFiscal->status->descricao()}",
+            '# Documento fictício gerado em ambiente de simulação.',
+            '',
+        ];
+
+        $linhas = $notaFiscal->eventos()->get()->map(fn (NotaFiscalEvento $e) => sprintf(
+            '%s [%-7s] [%-9s] %-22s %s%s',
+            $e->ocorrido_em->format('Y-m-d H:i:s.v'),
+            strtoupper($e->situacao),
+            $e->etapa->fase(),
+            $e->etapa->value,
+            $e->mensagem,
+            $e->dados ? ' '.json_encode($e->dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '',
+        ));
+
+        return response(implode("\n", [...$cabecalho, ...$linhas])."\n", Response::HTTP_OK, [
+            'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Disposition' => "inline; filename=\"emissao_dps_{$notaFiscal->numero_dps}_nota_{$notaFiscal->id}.log\"",
+        ]);
     }
 
     /**

@@ -71,6 +71,44 @@ class MonitoramentoTest extends TestCase
         $this->assertSame('cancelada', end($etapas));
     }
 
+    public function test_historico_lista_emissoes_com_resumo_do_processo(): void
+    {
+        $autorizada = $this->emitir();
+        $rejeitada = $this->emitir(500000);
+
+        $this->getJson('/api/monitoramento/historico')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $rejeitada)
+            ->assertJsonPath('data.0.processo.eventos', 6)
+            ->assertJsonPath('data.1.processo.eventos', 9)
+            ->assertJsonStructure(['data' => [['processo' => ['inicio', 'fim', 'duracao_ms']]], 'meta']);
+
+        $this->getJson('/api/monitoramento/historico?status=autorizada')->assertJsonCount(1, 'data');
+        $this->getJson("/api/monitoramento/historico?nota_id={$autorizada}")
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $autorizada);
+        $this->getJson('/api/monitoramento/historico?data_inicio='.now()->addDay()->toDateString())
+            ->assertJsonCount(0, 'data');
+    }
+
+    public function test_log_em_texto_puro_tem_uma_linha_por_etapa(): void
+    {
+        $id = $this->emitir();
+
+        $resposta = $this->get("/api/notas-fiscais/{$id}/eventos/log")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8');
+
+        $linhasDeEvento = array_values(array_filter(
+            explode("\n", $resposta->getContent()),
+            fn ($l) => preg_match('/^\d{4}-\d{2}-\d{2} /', $l),
+        ));
+        $this->assertCount(9, $linhasDeEvento);
+        $this->assertStringContainsString('[SUCESSO] [api      ] dps_recebida', $linhasDeEvento[0]);
+        $this->assertStringContainsString('autorizada', end($linhasDeEvento));
+    }
+
     public function test_painel_mostra_indicadores_e_eventos_recentes(): void
     {
         $this->emitir();
