@@ -5,7 +5,9 @@ import {
   EmitirNotaPayload,
   Empresa,
   EmpresaPayload,
+  FiltrosHistorico,
   FiltrosNotas,
+  HistoricoEmissao,
   LinhaDoTempo,
   NotaFiscal,
   PainelMonitoramento,
@@ -74,6 +76,21 @@ export class ApiService {
     return this.http
       .get<{ data: PainelMonitoramento }>(`${API}/monitoramento`)
       .pipe(map((r) => r.data));
+  }
+
+  historicoEmissoes(filtros: FiltrosHistorico): Observable<Paginado<HistoricoEmissao>> {
+    return this.http.get<Paginado<HistoricoEmissao>>(`${API}/monitoramento/historico`, {
+      params: this.parametros(filtros),
+    });
+  }
+
+  /** Log completo da emissão em texto puro (uma linha por etapa). */
+  logEmissao(notaId: number): Observable<string> {
+    return this.http.get(`${API}/notas-fiscais/${notaId}/eventos/log`, { responseType: 'text' });
+  }
+
+  baixarLogEmissao(nota: NotaFiscal, conteudo: string): void {
+    salvarArquivo(new Blob([conteudo], { type: 'text/plain;charset=utf-8' }), `emissao_dps_${nota.numero_dps}_nota_${nota.id}.log`);
   }
 
   linhaDoTempo(notaId: number): Observable<LinhaDoTempo> {

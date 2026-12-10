@@ -249,6 +249,9 @@
             <app-icone nome="cancelar" [tamanho]="15" /> Cancelar nota
           </button>
         }
+        <a class="botao link" routerLink="/monitoramento/historico" [queryParams]="{ nota: nota.id }">
+          <app-icone nome="atividade" [tamanho]="15" /> Ver log da emissão
+        </a>
         <span class="espaco"></span>
         @if (possuiDocumento(nota)) {
           <button type="button" class="botao secundario" (click)="baixar(nota, 'xml')" [disabled]="estaBaixando(nota, 'xml')">

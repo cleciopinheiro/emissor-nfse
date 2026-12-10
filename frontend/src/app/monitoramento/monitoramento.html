@@ -1,3 +1,8 @@
+<nav class="abas" aria-label="Seções do monitoramento">
+  <a routerLink="/monitoramento" routerLinkActive="ativa" [routerLinkActiveOptions]="{ exact: true }">Ao vivo</a>
+  <a routerLink="/monitoramento/historico" routerLinkActive="ativa">Histórico de emissões</a>
+</nav>
+
 <div class="cabecalho-pagina">
   <div>
     <h1>
@@ -137,36 +142,7 @@
         </div>
       </header>
 
-      @if (l.eventos.length) {
-        <ol class="linha-tempo">
-          @for (evento of l.eventos; track evento.id) {
-            <li class="{{ evento.situacao }}">
-              <span class="marcador"><app-icone [nome]="iconeEvento(evento)" [tamanho]="14" /></span>
-              <div class="evento">
-                <div class="linha-topo">
-                  <strong>{{ evento.etapa_descricao }}</strong>
-                  <span class="fase-tag">{{ evento.fase }}</span>
-                  <time>{{ evento.ocorrido_em | date: 'HH:mm:ss.SSS' }}</time>
-                </div>
-                <p>{{ evento.mensagem }}</p>
-                @if (evento.desde_anterior_ms) {
-                  <span class="delta">+{{ formatarDuracao(evento.desde_anterior_ms) }}</span>
-                }
-              </div>
-            </li>
-          }
-          @if (l.nota.status === 'processando') {
-            <li class="aguardando">
-              <span class="marcador"><span class="girando"></span></span>
-              <div class="evento"><p class="texto-suave">Aguardando a próxima etapa…</p></div>
-            </li>
-          }
-        </ol>
-      } @else {
-        <p class="vazio-feed">
-          Esta nota foi emitida antes do monitoramento existir, por isso não tem eventos registrados.
-        </p>
-      }
+      <app-linha-do-tempo [eventos]="l.eventos" [processando]="l.nota.status === 'processando'" />
     } @else {
       <p class="vazio-feed">Selecione um evento para ver a linha do tempo da nota.</p>
     }
@@ -174,5 +150,5 @@
 </div>
 
 <p class="rodape-pagina texto-suave">
-  Os dados são atualizados a cada 1,5 s. Veja todas as notas em <a routerLink="/notas-fiscais">Notas fiscais</a>.
+  Os dados são atualizados a cada 1,5 s. Para consultar emissões anteriores, use o <a routerLink="/monitoramento/historico">Histórico de emissões</a>.
 </p>

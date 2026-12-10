@@ -1,18 +1,19 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { mensagemDeErro } from '../core/erros';
 import {
   Empresa,
-  EventoNota,
   FaseFluxo,
   LinhaDoTempo,
   PainelMonitoramento,
 } from '../core/models';
 import { NotificacaoService } from '../core/notificacao.service';
+import { formatarDuracao, iconeEvento } from '../shared/formatar';
 import { Icone, NomeIcone } from '../shared/icone';
+import { LinhaDoTempoEventos } from '../shared/linha-do-tempo';
 
 const INTERVALO_ATUALIZACAO_MS = 1500;
 
@@ -27,7 +28,7 @@ interface Fase {
 
 @Component({
   selector: 'app-monitoramento',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, RouterLink, Icone],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, RouterLink, RouterLinkActive, Icone, LinhaDoTempoEventos],
   templateUrl: './monitoramento.html',
   styleUrl: './monitoramento.scss',
 })
@@ -130,16 +131,8 @@ export class Monitoramento implements OnInit {
       });
   }
 
-  protected formatarDuracao(ms: number | null | undefined): string {
-    if (ms === null || ms === undefined) {
-      return '—';
-    }
-    return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
-  }
-
-  protected iconeEvento(evento: EventoNota): NomeIcone {
-    return evento.situacao === 'erro' ? 'alerta' : evento.situacao === 'info' ? 'atividade' : 'concluido';
-  }
+  protected readonly formatarDuracao = formatarDuracao;
+  protected readonly iconeEvento = iconeEvento;
 
   private atualizar(): void {
     clearTimeout(this.temporizador);

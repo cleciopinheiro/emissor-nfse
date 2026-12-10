@@ -120,6 +120,20 @@ export interface FiltrosNotas {
   page?: number;
 }
 
+/** Nota fiscal com o resumo do log de emissão. */
+export interface HistoricoEmissao extends NotaFiscal {
+  processo: { eventos: number; inicio: string | null; fim: string | null; duracao_ms: number | null };
+}
+
+export interface FiltrosHistorico {
+  empresa_id?: number | null;
+  status?: StatusNota | '';
+  busca?: string;
+  data_inicio?: string;
+  data_fim?: string;
+  page?: number;
+}
+
 export interface Paginado<T> {
   data: T[];
   meta: { current_page: number; last_page: number; total: number; per_page: number };

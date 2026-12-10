@@ -1,0 +1,169 @@
+<nav class="abas" aria-label="Seções do monitoramento">
+  <a routerLink="/monitoramento" routerLinkActive="ativa" [routerLinkActiveOptions]="{ exact: true }">Ao vivo</a>
+  <a routerLink="/monitoramento/historico" routerLinkActive="ativa">Histórico de emissões</a>
+</nav>
+
+<div class="cabecalho-pagina">
+  <div>
+    <h1>Histórico de emissões</h1>
+    <p>Todas as emissões já feitas. Abra uma delas para ver o log completo, etapa por etapa.</p>
+  </div>
+</div>
+
+<div class="filtros">
+  <input type="search" placeholder="Buscar por tomador, nº da DPS ou da NFS-e" [(ngModel)]="filtros.busca"
+    (ngModelChange)="buscar()" aria-label="Buscar emissões" />
+  <select [(ngModel)]="filtros.empresa_id" (ngModelChange)="filtrar()" aria-label="Filtrar por empresa">
+    <option [ngValue]="null">Todas as empresas</option>
+    @for (empresa of empresas(); track empresa.id) {
+      <option [ngValue]="empresa.id">{{ empresa.nome_fantasia || empresa.razao_social }}</option>
+    }
+  </select>
+  <select [(ngModel)]="filtros.status" (ngModelChange)="filtrar()" aria-label="Filtrar por status">
+    <option value="">Todos os status</option>
+    @for (s of status; track s.valor) {
+      <option [value]="s.valor">{{ s.rotulo }}</option>
+    }
+  </select>
+  <label class="periodo">
+    De <input type="date" [(ngModel)]="filtros.data_inicio" (ngModelChange)="filtrar()" aria-label="Data inicial" />
+    até <input type="date" [(ngModel)]="filtros.data_fim" (ngModelChange)="filtrar()" aria-label="Data final" />
+  </label>
+  @if (possuiFiltros) {
+    <button type="button" class="botao link" (click)="limparFiltros()">
+      <app-icone nome="fechar" [tamanho]="14" /> Limpar
+    </button>
+  }
+</div>
+
+<div class="tabela-container" [class.carregando]="carregando() && pagina()">
+  <table>
+    <thead>
+      <tr>
+        <th>Emissão</th>
+        <th>Prestador / tomador</th>
+        <th>Status</th>
+        <th>Início do processo</th>
+        <th class="numero">Etapas</th>
+        <th class="numero">Duração</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (n of pagina()?.data; track n.id) {
+        <tr class="linha-clicavel" (click)="abrir(n)" [class.selecionada]="aberta()?.nota?.id === n.id">
+          <td class="col-emissao">
+            <strong>DPS {{ n.serie_dps }}/{{ n.numero_dps }}</strong>
+            <span class="secundario">{{ n.numero_nfse ? 'NFS-e nº ' + n.numero_nfse : 'Sem NFS-e' }}</span>
+          </td>
+          <td>
+            {{ n.empresa.nome_fantasia || n.empresa.razao_social }}
+            <span class="secundario">{{ n.tomador.nome }}</span>
+          </td>
+          <td>
+            <span class="etiqueta {{ n.status }}">
+              @if (n.status === 'processando') { <span class="girando"></span> }
+              {{ n.status_descricao }}
+            </span>
+          </td>
+          <td class="mono-pequeno">
+            @if (n.processo.inicio) { {{ n.processo.inicio | date: 'dd/MM/yyyy HH:mm:ss' }} }
+            @else { <span class="secundario">sem log</span> }
+          </td>
+          <td class="numero">{{ n.processo.eventos }}</td>
+          <td class="numero">{{ duracao(n.processo.duracao_ms) }}</td>
+          <td class="acoes">
+            <button type="button" class="botao secundario pequeno" (click)="abrir(n); $event.stopPropagation()">
+              <app-icone nome="olho" [tamanho]="14" /> Ver log
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        @if (!carregando()) {
+          <tr><td colspan="7" class="vazio">Nenhuma emissão encontrada com esses filtros.</td></tr>
+        }
+      }
+      @if (carregando() && !pagina()) {
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <tr>
+            <td colspan="7"><span class="esqueleto largo"></span></td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (pagina()?.meta; as meta) {
+  @if (meta.total > 0) {
+    <div class="paginacao">
+      <span>{{ meta.total }} emissões</span>
+      @if (meta.last_page > 1) {
+        <div>
+          <button class="botao secundario pequeno" [disabled]="meta.current_page === 1"
+            (click)="irParaPagina(meta.current_page - 1)">← Anterior</button>
+          <span>{{ meta.current_page }} / {{ meta.last_page }}</span>
+          <button class="botao secundario pequeno" [disabled]="meta.current_page === meta.last_page"
+            (click)="irParaPagina(meta.current_page + 1)">Próxima →</button>
+        </div>
+      }
+    </div>
+  }
+}
+
+<!-- Painel lateral com o log da emissão -->
+@if (aberta(); as l) {
+  <div class="painel-fundo" (click)="fecharPainel()">
+    <aside class="painel-log" role="dialog" aria-modal="true" aria-labelledby="titulo-log" (click)="$event.stopPropagation()">
+      <header class="painel-cabecalho">
+        <div>
+          <span class="sobretitulo">Log da emissão</span>
+          <h2 id="titulo-log">
+            DPS {{ l.nota.serie_dps }}/{{ l.nota.numero_dps }}
+            @if (l.nota.numero_nfse) { · NFS-e nº {{ l.nota.numero_nfse }} }
+            <span class="etiqueta {{ l.nota.status }}">
+              @if (l.nota.status === 'processando') { <span class="girando"></span> }
+              {{ l.nota.status_descricao }}
+            </span>
+          </h2>
+          <span class="secundario">
+            {{ l.nota.empresa.nome_fantasia || l.nota.empresa.razao_social }} → {{ l.nota.tomador.nome }}
+          </span>
+        </div>
+        <button type="button" class="botao link" (click)="fecharPainel()" aria-label="Fechar">
+          <app-icone nome="fechar" [tamanho]="18" />
+        </button>
+      </header>
+
+      <div class="resumo-log">
+        <div><span>Etapas</span><strong>{{ l.eventos.length }}</strong></div>
+        <div><span>Duração total</span><strong>{{ duracao(l.duracao_total_ms) }}</strong></div>
+        <div><span>Início</span><strong>{{ (l.eventos[0]?.ocorrido_em | date: 'HH:mm:ss.SSS') || '—' }}</strong></div>
+      </div>
+
+      <div class="barra-visao">
+        <div class="alternador" role="tablist">
+          <button type="button" role="tab" [class.ativo]="visao() === 'linha'" [attr.aria-selected]="visao() === 'linha'"
+            (click)="visao.set('linha')">Linha do tempo</button>
+          <button type="button" role="tab" [class.ativo]="visao() === 'log'" [attr.aria-selected]="visao() === 'log'"
+            (click)="visao.set('log')">Log bruto</button>
+        </div>
+        <span class="espaco"></span>
+        <button type="button" class="botao secundario pequeno" (click)="copiarLog()" [disabled]="!logTexto()">
+          {{ copiado() ? 'Copiado!' : 'Copiar' }}
+        </button>
+        <button type="button" class="botao secundario pequeno" (click)="baixarLog()" [disabled]="!logTexto()">
+          Baixar .log
+        </button>
+      </div>
+
+      <div class="conteudo-log">
+        @if (visao() === 'linha') {
+          <app-linha-do-tempo [eventos]="l.eventos" [processando]="l.nota.status === 'processando'" />
+        } @else {
+          <pre class="log-bruto">{{ logTexto() || 'Carregando…' }}</pre>
+        }
+      </div>
+    </aside>
+  </div>
+}

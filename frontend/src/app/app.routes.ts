@@ -32,5 +32,10 @@ export const routes: Routes = [
     title: 'Monitoramento · Emissor NFS-e',
     loadComponent: () => import('./monitoramento/monitoramento').then((m) => m.Monitoramento),
   },
+  {
+    path: 'monitoramento/historico',
+    title: 'Histórico de emissões · Emissor NFS-e',
+    loadComponent: () => import('./monitoramento/historico').then((m) => m.Historico),
+  },
   { path: '**', redirectTo: 'notas-fiscais' },
 ];
