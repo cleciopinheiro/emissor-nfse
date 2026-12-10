@@ -71,6 +71,11 @@ docker compose logs -f queue                                 # acompanha o proce
 docker compose down -v                                       # remove containers e banco
 ```
 
+> **Desempenho no Windows/macOS:** a pasta `backend/vendor` fica num volume próprio do Docker
+> (`backend-vendor`), porque o compartilhamento de arquivos com o host é lento para milhares de arquivos.
+> Com isso, as respostas da API caíram de segundos para dezenas de milissegundos. Para ter o `vendor`
+> no host (autocomplete da IDE), copie-o com `docker compose cp app:/var/www/html/vendor backend/`.
+
 ### Desenvolvimento do frontend com recarga automática
 
 Com os containers rodando:

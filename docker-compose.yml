@@ -25,6 +25,8 @@ services:
       CONTAINER_ROLE: app
     volumes:
       - ./backend:/var/www/html
+      # vendor/ em volume próprio: no Windows/macOS o bind mount é lento para milhares de arquivos.
+      - backend-vendor:/var/www/html/vendor
     depends_on:
       db:
         condition: service_healthy
@@ -44,6 +46,8 @@ services:
     command: ["php", "artisan", "queue:work", "--tries=3", "--sleep=1"]
     volumes:
       - ./backend:/var/www/html
+      # vendor/ em volume próprio: no Windows/macOS o bind mount é lento para milhares de arquivos.
+      - backend-vendor:/var/www/html/vendor
     depends_on:
       app:
         condition: service_healthy
@@ -60,3 +64,4 @@ services:
 
 volumes:
   db-data:
+  backend-vendor:
