@@ -1,0 +1,8 @@
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Variáveis de ambiente
+.env
