@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\EtapaEmissao;
 use App\Enums\StatusNota;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class NotaFiscal extends Model
 {
@@ -38,6 +40,29 @@ class NotaFiscal extends Model
     public function empresa(): BelongsTo
     {
         return $this->belongsTo(Empresa::class);
+    }
+
+    public function eventos(): HasMany
+    {
+        return $this->hasMany(NotaFiscalEvento::class)->orderBy('ocorrido_em')->orderBy('id');
+    }
+
+    /**
+     * Registra uma etapa do processamento para o monitoramento.
+     */
+    public function registrarEvento(
+        EtapaEmissao $etapa,
+        string $mensagem,
+        string $situacao = NotaFiscalEvento::SUCESSO,
+        array $dados = [],
+    ): NotaFiscalEvento {
+        return $this->eventos()->create([
+            'etapa' => $etapa,
+            'situacao' => $situacao,
+            'mensagem' => $mensagem,
+            'dados' => $dados ?: null,
+            'ocorrido_em' => now(),
+        ]);
     }
 
     public function descricaoServico(): string

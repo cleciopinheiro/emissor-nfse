@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\EtapaEmissao;
 use App\Enums\RegimeTributario;
 use App\Enums\StatusNota;
 use App\Jobs\ProcessarNotaFiscal;
 use App\Models\Empresa;
 use App\Models\NotaFiscal;
+use App\Models\NotaFiscalEvento;
 use App\Support\Documento;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +44,19 @@ class EmissaoNotaService
             ]);
         });
 
+        $nota->registrarEvento(
+            EtapaEmissao::DpsRecebida,
+            "DPS recebida e validada pela API (tomador: {$nota->tomador_nome}).",
+            dados: ['valor_servicos' => (float) $nota->valor_servicos],
+        );
+        $nota->registrarEvento(
+            EtapaEmissao::NumeracaoReservada,
+            "Reservado o número {$nota->numero_dps} da série {$nota->serie_dps} (lock pessimista na empresa).",
+            dados: ['serie' => $nota->serie_dps, 'numero_dps' => $nota->numero_dps],
+        );
+        // Registrado antes do dispatch: com a fila síncrona o job rodaria antes deste evento.
+        $nota->registrarEvento(EtapaEmissao::Enfileirada, 'DPS enviada para a fila de processamento.', NotaFiscalEvento::INFO);
+
         ProcessarNotaFiscal::dispatch($nota)->afterCommit();
 
         return $nota;
@@ -54,6 +69,8 @@ class EmissaoNotaService
             'data_cancelamento' => now(),
             'motivo_cancelamento' => $motivo,
         ]);
+
+        $nota->registrarEvento(EtapaEmissao::Cancelada, "NFS-e cancelada: {$motivo}", NotaFiscalEvento::INFO);
 
         return $nota;
     }

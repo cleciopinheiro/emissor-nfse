@@ -5,19 +5,18 @@ namespace Database\Seeders;
 use App\Models\Empresa;
 use App\Models\NotaFiscal;
 use App\Services\EmissaoNotaService;
-use App\Services\EmissorSimulado;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Bus;
 
 /**
- * Notas fictícias processadas na hora (sem fila), com autorizações, uma rejeição e um cancelamento.
+ * Notas fictícias processadas na hora (fila síncrona), com autorizações, uma rejeição e um cancelamento.
  */
 class NotaFiscalSeeder extends Seeder
 {
-    public function run(EmissaoNotaService $emissao, EmissorSimulado $emissor): void
+    public function run(EmissaoNotaService $emissao): void
     {
         config(['nfse.simulador.atraso_segundos' => 0]);
-        Bus::fake(); // o seeder processa as notas diretamente, sem enfileirar
+        // Fila síncrona: cada nota passa pelo job e pelo emissor na hora, gerando a linha do tempo completa.
+        config(['queue.default' => 'sync']);
 
         $tomadores = [
             ['52998224725', 'João da Silva Exemplo'],
@@ -38,7 +37,7 @@ class NotaFiscalSeeder extends Seeder
             for ($n = 0; $n < 3; $n++) {
                 [$documento, $nome] = $tomadores[$n];
 
-                $nota = $emissao->emitir([
+                $emissao->emitir([
                     'empresa_id' => $empresa->id,
                     'competencia' => now()->subMonths(2 - $n)->startOfMonth()->toDateString(),
                     'tomador_documento' => $documento,
@@ -49,19 +48,17 @@ class NotaFiscalSeeder extends Seeder
                     'valor_servicos' => $valor + $n * 150,
                     'iss_retido' => $n === 1 && $i === 1,
                 ]);
-
-                $emissor->processar($nota);
             }
         }
 
-        $this->demonstrarRejeicaoECancelamento($emissao, $emissor);
+        $this->demonstrarRejeicaoECancelamento($emissao);
     }
 
-    private function demonstrarRejeicaoECancelamento(EmissaoNotaService $emissao, EmissorSimulado $emissor): void
+    private function demonstrarRejeicaoECancelamento(EmissaoNotaService $emissao): void
     {
         $empresa = Empresa::orderBy('id')->first();
 
-        $rejeitada = $emissao->emitir([
+        $emissao->emitir([
             'empresa_id' => $empresa->id,
             'competencia' => now()->toDateString(),
             'tomador_documento' => '45317828791',
@@ -70,7 +67,6 @@ class NotaFiscalSeeder extends Seeder
             'discriminacao' => 'Nota de exemplo rejeitada pelo emissor simulado (valor acima do limite).',
             'valor_servicos' => 250000,
         ]);
-        $emissor->processar($rejeitada);
 
         $emissao->cancelar(
             NotaFiscal::where('empresa_id', $empresa->id)->where('status', 'autorizada')->oldest('id')->first(),
