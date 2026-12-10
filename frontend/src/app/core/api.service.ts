@@ -6,7 +6,9 @@ import {
   Empresa,
   EmpresaPayload,
   FiltrosNotas,
+  LinhaDoTempo,
   NotaFiscal,
+  PainelMonitoramento,
   Opcoes,
   Paginado,
   ResumoNotas,
@@ -63,6 +65,20 @@ export class ApiService {
   cancelarNota(id: number, motivo: string): Observable<NotaFiscal> {
     return this.http
       .post<{ data: NotaFiscal }>(`${API}/notas-fiscais/${id}/cancelar`, { motivo })
+      .pipe(map((r) => r.data));
+  }
+
+  // Monitoramento
+
+  painelMonitoramento(): Observable<PainelMonitoramento> {
+    return this.http
+      .get<{ data: PainelMonitoramento }>(`${API}/monitoramento`)
+      .pipe(map((r) => r.data));
+  }
+
+  linhaDoTempo(notaId: number): Observable<LinhaDoTempo> {
+    return this.http
+      .get<{ data: LinhaDoTempo }>(`${API}/notas-fiscais/${notaId}/eventos`)
       .pipe(map((r) => r.data));
   }
 

@@ -202,27 +202,6 @@
   .paginas { display: flex; align-items: center; gap: 0.5rem; }
 }
 
-/* Esqueleto de carregamento */
-.esqueleto {
-  display: block;
-  height: 0.75rem;
-  margin: 0.2rem 0;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #eef0f4 25%, #f6f7fa 50%, #eef0f4 75%);
-  background-size: 200% 100%;
-  animation: brilho 1.2s ease-in-out infinite;
-
-  &.largo { width: 75%; }
-  &.curto { width: 45%; }
-  &.mini { width: 30%; height: 0.6rem; }
-  &.pilula { width: 80px; height: 1.3rem; border-radius: 999px; }
-}
-
-@keyframes brilho {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-
 /* Modal de detalhes */
 .modal-detalhe { width: min(620px, 100%); }
 

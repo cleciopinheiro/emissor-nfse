@@ -1,0 +1,178 @@
+<div class="cabecalho-pagina">
+  <div>
+    <h1>
+      Monitoramento
+      <span class="ao-vivo"><span class="pulso"></span>Ao vivo</span>
+    </h1>
+    <p>Acompanhe cada etapa da emissão, da chegada da DPS na API até a autorização.</p>
+  </div>
+  <div class="acoes-cabecalho">
+    <button type="button" class="botao secundario" (click)="simular(true)" [disabled]="simulando()"
+      title="Emite uma nota com valor acima do limite do simulador">
+      <app-icone nome="alerta" /> Simular rejeição
+    </button>
+    <button type="button" class="botao" (click)="simular(false)" [disabled]="simulando()">
+      @if (simulando()) { <span class="girando"></span> } @else { <app-icone nome="raio" /> }
+      Simular emissão
+    </button>
+  </div>
+</div>
+
+<!-- Indicadores -->
+<section class="indicadores">
+  @if (painel(); as p) {
+    <div class="indicador" [class.alerta]="!p.worker.online">
+      <span class="rotulo"><app-icone nome="cpu" [tamanho]="14" /> Worker da fila</span>
+      <strong class="valor status-worker" [class.online]="p.worker.online">
+        <span class="ponto"></span>{{ p.worker.online ? 'Online' : 'Parado' }}
+      </strong>
+      <span class="detalhe">
+        @if (p.worker.ultimo_sinal) { Último sinal às {{ p.worker.ultimo_sinal | date: 'HH:mm:ss' }} } @else { Nenhum sinal recebido }
+      </span>
+    </div>
+    <div class="indicador">
+      <span class="rotulo"><app-icone nome="camadas" [tamanho]="14" /> Jobs na fila</span>
+      <strong class="valor">{{ p.fila.pendentes }}</strong>
+      <span class="detalhe" [class.texto-erro]="p.fila.falhas > 0">{{ p.fila.falhas }} com falha</span>
+    </div>
+    <div class="indicador">
+      <span class="rotulo"><app-icone nome="atividade" [tamanho]="14" /> Em processamento</span>
+      <strong class="valor">{{ p.notas.processando }}</strong>
+      <span class="detalhe">{{ p.notas.hoje.autorizada }} autorizadas hoje</span>
+    </div>
+    <div class="indicador">
+      <span class="rotulo"><app-icone nome="relogio" [tamanho]="14" /> Tempo médio até autorizar</span>
+      <strong class="valor">{{ formatarDuracao(p.tempo_medio_autorizacao_ms) }}</strong>
+      <span class="detalhe">últimas 50 notas autorizadas</span>
+    </div>
+    <div class="indicador">
+      <span class="rotulo"><app-icone nome="alerta" [tamanho]="14" /> Taxa de rejeição hoje</span>
+      <strong class="valor">{{ p.taxa_rejeicao_hoje === null ? '—' : (p.taxa_rejeicao_hoje | number: '1.0-1') + '%' }}</strong>
+      <span class="detalhe">{{ p.notas.hoje.rejeitada }} rejeitadas</span>
+    </div>
+  } @else {
+    @for (i of [1, 2, 3, 4, 5]; track i) {
+      <div class="indicador"><span class="esqueleto curto"></span><span class="esqueleto largo"></span></div>
+    }
+  }
+</section>
+
+<!-- Fluxo -->
+<section class="cartao fluxo-cartao">
+  <header class="titulo-secao">
+    <h2>Fluxo de emissão</h2>
+    @if (linhaDoTempo(); as l) {
+      <span class="texto-suave">
+        DPS nº {{ l.nota.numero_dps }} · {{ l.nota.empresa.nome_fantasia || l.nota.empresa.razao_social }}
+      </span>
+    }
+  </header>
+  <ol class="fluxo">
+    @for (fase of fases; track fase.id; let i = $index) {
+      <li class="fase {{ estadoFases()[fase.id] }}">
+        <span class="fase-icone">
+          @switch (estadoFases()[fase.id]) {
+            @case ('concluida') { <app-icone nome="concluido" [tamanho]="22" /> }
+            @case ('erro') { <app-icone nome="alerta" [tamanho]="22" /> }
+            @default { <app-icone [nome]="fase.icone" [tamanho]="22" /> }
+          }
+        </span>
+        <strong>{{ i + 1 }}. {{ fase.titulo }}</strong>
+        <span class="fase-descricao">{{ fase.descricao }}</span>
+      </li>
+    }
+  </ol>
+</section>
+
+<div class="colunas">
+  <!-- Feed de eventos -->
+  <section class="cartao coluna-feed">
+    <header class="titulo-secao">
+      <h2>Eventos em tempo real</h2>
+      <label class="seguir">
+        <input type="checkbox" [checked]="seguirMaisRecente()" (change)="alternarSeguir()" />
+        Acompanhar a mais recente
+      </label>
+    </header>
+    <ul class="feed">
+      @for (evento of painel()?.eventos; track evento.id) {
+        <li>
+          <button type="button" class="item-feed {{ evento.situacao }}"
+            [class.selecionado]="evento.nota_fiscal_id === notaSelecionada()" (click)="selecionarNota(evento.nota_fiscal_id)">
+            <app-icone [nome]="iconeEvento(evento)" [tamanho]="16" />
+            <span class="conteudo">
+              <span class="linha-topo">
+                <strong>{{ evento.etapa_descricao }}</strong>
+                <time>{{ evento.ocorrido_em | date: 'HH:mm:ss.SSS' }}</time>
+              </span>
+              <span class="texto-suave">DPS nº {{ evento.nota?.numero_dps }} · {{ evento.nota?.empresa }}</span>
+            </span>
+          </button>
+        </li>
+      } @empty {
+        <li class="vazio-feed">
+          Nenhum evento registrado ainda. Clique em <strong>Simular emissão</strong> para ver o fluxo acontecer.
+        </li>
+      }
+    </ul>
+  </section>
+
+  <!-- Linha do tempo da nota -->
+  <section class="cartao coluna-linha">
+    @if (linhaDoTempo(); as l) {
+      <header class="titulo-secao">
+        <div>
+          <h2>
+            {{ l.nota.numero_nfse ? 'NFS-e nº ' + l.nota.numero_nfse : 'DPS nº ' + l.nota.numero_dps }}
+            <span class="etiqueta {{ l.nota.status }}">
+              @if (l.nota.status === 'processando') { <span class="girando"></span> }
+              {{ l.nota.status_descricao }}
+            </span>
+          </h2>
+          <span class="texto-suave">{{ l.nota.tomador.nome }} · {{ l.nota.valor_servicos | currency }}</span>
+        </div>
+        <div class="duracao-total">
+          <span class="texto-suave">Duração total</span>
+          <strong>{{ formatarDuracao(l.duracao_total_ms) }}</strong>
+        </div>
+      </header>
+
+      @if (l.eventos.length) {
+        <ol class="linha-tempo">
+          @for (evento of l.eventos; track evento.id) {
+            <li class="{{ evento.situacao }}">
+              <span class="marcador"><app-icone [nome]="iconeEvento(evento)" [tamanho]="14" /></span>
+              <div class="evento">
+                <div class="linha-topo">
+                  <strong>{{ evento.etapa_descricao }}</strong>
+                  <span class="fase-tag">{{ evento.fase }}</span>
+                  <time>{{ evento.ocorrido_em | date: 'HH:mm:ss.SSS' }}</time>
+                </div>
+                <p>{{ evento.mensagem }}</p>
+                @if (evento.desde_anterior_ms) {
+                  <span class="delta">+{{ formatarDuracao(evento.desde_anterior_ms) }}</span>
+                }
+              </div>
+            </li>
+          }
+          @if (l.nota.status === 'processando') {
+            <li class="aguardando">
+              <span class="marcador"><span class="girando"></span></span>
+              <div class="evento"><p class="texto-suave">Aguardando a próxima etapa…</p></div>
+            </li>
+          }
+        </ol>
+      } @else {
+        <p class="vazio-feed">
+          Esta nota foi emitida antes do monitoramento existir, por isso não tem eventos registrados.
+        </p>
+      }
+    } @else {
+      <p class="vazio-feed">Selecione um evento para ver a linha do tempo da nota.</p>
+    }
+  </section>
+</div>
+
+<p class="rodape-pagina texto-suave">
+  Os dados são atualizados a cada 1,5 s. Veja todas as notas em <a routerLink="/notas-fiscais">Notas fiscais</a>.
+</p>

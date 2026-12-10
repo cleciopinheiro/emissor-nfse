@@ -26,6 +26,46 @@ export type EmpresaPayload = Omit<
 
 export type TipoDocumento = 'pdf' | 'xml';
 
+/** Fases do fluxo de emissão, na ordem em que acontecem. */
+export type FaseFluxo = 'api' | 'fila' | 'worker' | 'emissor' | 'resultado';
+
+export interface EventoNota {
+  id: number;
+  nota_fiscal_id: number;
+  etapa: string;
+  etapa_descricao: string;
+  fase: FaseFluxo;
+  situacao: 'sucesso' | 'erro' | 'info';
+  mensagem: string;
+  dados: Record<string, unknown> | null;
+  ocorrido_em: string;
+  desde_anterior_ms?: number;
+  desde_inicio_ms?: number;
+  nota?: {
+    id: number;
+    numero_dps: number;
+    numero_nfse: number | null;
+    status: StatusNota;
+    tomador_nome: string;
+    empresa: string;
+  };
+}
+
+export interface PainelMonitoramento {
+  worker: { online: boolean; ultimo_sinal: string | null };
+  fila: { pendentes: number; falhas: number };
+  notas: { processando: number; hoje: Record<StatusNota, number> };
+  taxa_rejeicao_hoje: number | null;
+  tempo_medio_autorizacao_ms: number | null;
+  eventos: EventoNota[];
+}
+
+export interface LinhaDoTempo {
+  nota: NotaFiscal;
+  duracao_total_ms: number | null;
+  eventos: EventoNota[];
+}
+
 export interface ResumoNotas {
   total: number;
   por_status: Record<StatusNota, number>;

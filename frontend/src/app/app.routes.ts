@@ -27,5 +27,10 @@ export const routes: Routes = [
     title: 'Emitir NFS-e · Emissor NFS-e',
     loadComponent: () => import('./notas/nota-form').then((m) => m.NotaForm),
   },
+  {
+    path: 'monitoramento',
+    title: 'Monitoramento · Emissor NFS-e',
+    loadComponent: () => import('./monitoramento/monitoramento').then((m) => m.Monitoramento),
+  },
   { path: '**', redirectTo: 'notas-fiscais' },
 ];
