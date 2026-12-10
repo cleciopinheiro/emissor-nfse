@@ -52,6 +52,7 @@ class MonitoramentoTest extends TestCase
         ], array_column($resposta->json('data.eventos'), 'etapa'));
 
         $resposta
+            ->assertJsonPath('data.eventos.1.mensagem', 'Reservado o número 1 da série 1 (lock pessimista na empresa).')
             ->assertJsonPath('data.eventos.0.desde_inicio_ms', 0)
             ->assertJsonPath('data.eventos.8.fase', 'resultado')
             ->assertJsonPath('data.nota.status', 'autorizada');

@@ -31,6 +31,7 @@ class EmissaoNotaService
             );
 
             return $empresa->notasFiscais()->create([
+                'serie_dps' => '1',
                 'numero_dps' => $empresa->ultimo_numero_dps,
                 'status' => StatusNota::Processando,
                 'competencia' => $dados['competencia'],
