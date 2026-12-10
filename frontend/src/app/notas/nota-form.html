@@ -1,0 +1,104 @@
+<div class="cabecalho-pagina">
+  <div>
+    <h1>Emitir NFS-e</h1>
+    <p>A DPS é enviada ao emissor simulado, que autoriza ou rejeita a nota em alguns segundos.</p>
+  </div>
+</div>
+
+@if (opcoes$ | async; as opcoes) {
+  <form class="cartao formulario" [formGroup]="form" (ngSubmit)="emitir()" novalidate>
+    <div class="secao-formulario">Prestador</div>
+
+    <div class="campo metade">
+      <label for="empresa_id">Empresa emissora *</label>
+      <select id="empresa_id" formControlName="empresa_id">
+        <option [ngValue]="null" disabled>Selecione…</option>
+        @for (empresa of empresas(); track empresa.id) {
+          <option [ngValue]="empresa.id">{{ empresa.razao_social }} · {{ empresa.cnpj_formatado }}</option>
+        }
+      </select>
+      @if (empresaSelecionada(); as empresa) {
+        <span class="dica">
+          {{ empresa.municipio }} · {{ empresa.regime_tributario_descricao }} · ISS {{ empresa.aliquota_iss }}%
+        </span>
+      }
+      <small class="erro-campo">{{ erro(form.controls.empresa_id) }}</small>
+    </div>
+    <div class="campo quarto">
+      <label for="competencia">Competência *</label>
+      <input id="competencia" type="date" formControlName="competencia" [max]="hoje" />
+      <small class="erro-campo">{{ erro(form.controls.competencia) }}</small>
+    </div>
+
+    <div class="secao-formulario">Tomador do serviço</div>
+
+    <div class="campo terco">
+      <label for="tomador_documento">CPF / CNPJ *</label>
+      <input id="tomador_documento" formControlName="tomador_documento" appMascaraDocumento="cpf-cnpj" />
+      <small class="erro-campo">{{ erro(form.controls.tomador_documento) }}</small>
+    </div>
+    <div class="campo terco">
+      <label for="tomador_nome">Nome / razão social *</label>
+      <input id="tomador_nome" formControlName="tomador_nome" />
+      <small class="erro-campo">{{ erro(form.controls.tomador_nome) }}</small>
+    </div>
+    <div class="campo terco">
+      <label for="tomador_email">E-mail</label>
+      <input id="tomador_email" type="email" formControlName="tomador_email" />
+      <small class="erro-campo">{{ erro(form.controls.tomador_email) }}</small>
+    </div>
+
+    <div class="secao-formulario">Serviço</div>
+
+    <div class="campo">
+      <label for="codigo_servico">Item da lista de serviços (LC 116/2003) *</label>
+      <select id="codigo_servico" formControlName="codigo_servico">
+        <option value="" disabled>Selecione…</option>
+        @for (servico of opcoes.servicos; track servico.codigo) {
+          <option [value]="servico.codigo">{{ servico.descricao }}</option>
+        }
+      </select>
+      <small class="erro-campo">{{ erro(form.controls.codigo_servico) }}</small>
+    </div>
+    <div class="campo">
+      <label for="discriminacao">Discriminação do serviço *</label>
+      <textarea id="discriminacao" formControlName="discriminacao" maxlength="2000"
+        placeholder="Descreva o serviço prestado, período, contrato…"></textarea>
+      <small class="erro-campo">{{ erro(form.controls.discriminacao) }}</small>
+    </div>
+
+    <div class="secao-formulario">Valores</div>
+
+    <div class="campo quarto">
+      <label for="valor_servicos">Valor dos serviços (R$) *</label>
+      <input id="valor_servicos" type="number" step="0.01" min="0.01" formControlName="valor_servicos" />
+      <span class="dica">Acima de R$ 100.000,00 o simulador rejeita a nota.</span>
+      <small class="erro-campo">{{ erro(form.controls.valor_servicos) }}</small>
+    </div>
+    <div class="campo quarto">
+      <label for="iss_retido">ISS retido pelo tomador?</label>
+      <label style="font-weight: 400; display: flex; gap: 0.5rem; align-items: center; padding-top: 0.5rem">
+        <input id="iss_retido" type="checkbox" formControlName="iss_retido" /> Sim, descontar do valor líquido
+      </label>
+    </div>
+    <div class="campo metade">
+      <label>Prévia do cálculo</label>
+      <div class="previa">
+        <div><span>ISS ({{ previa().aliquota }}%)</span><strong>{{ previa().valorIss | currency }}</strong></div>
+        <div><span>Valor líquido</span><strong>{{ previa().valorLiquido | currency }}</strong></div>
+      </div>
+      @if (previa().mei) {
+        <span class="dica">MEI recolhe o ISS no DAS: não há destaque de imposto na nota.</span>
+      }
+    </div>
+
+    <div class="acoes-formulario">
+      <a class="botao secundario" routerLink="/notas-fiscais">Cancelar</a>
+      <button class="botao" type="submit" [disabled]="enviando()">
+        {{ enviando() ? 'Enviando…' : 'Emitir NFS-e' }}
+      </button>
+    </div>
+  </form>
+} @else {
+  <div class="cartao vazio">Carregando…</div>
+}
