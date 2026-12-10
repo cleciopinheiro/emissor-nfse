@@ -1,0 +1,64 @@
+<div class="cabecalho-pagina">
+  <div>
+    <h1>Empresas</h1>
+    <p>Prestadores de serviço que emitem NFS-e neste sistema.</p>
+  </div>
+  <a class="botao" routerLink="/empresas/nova">+ Nova empresa</a>
+</div>
+
+<div class="filtros">
+  <input
+    type="search"
+    placeholder="Buscar por razão social, nome fantasia ou CNPJ…"
+    (input)="buscar($any($event.target).value)"
+  />
+</div>
+
+<div class="tabela-container">
+  <table>
+    <thead>
+      <tr>
+        <th>Empresa</th>
+        <th>CNPJ</th>
+        <th>Município</th>
+        <th>Regime</th>
+        <th class="numero">ISS</th>
+        <th class="numero">Notas</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (empresa of empresas(); track empresa.id) {
+        <tr>
+          <td>
+            <strong>{{ empresa.nome_fantasia || empresa.razao_social }}</strong>
+            <span class="secundario">{{ empresa.razao_social }}</span>
+          </td>
+          <td class="mono">{{ empresa.cnpj_formatado }}</td>
+          <td>{{ empresa.municipio }}</td>
+          <td>{{ empresa.regime_tributario_descricao }}</td>
+          <td class="numero">{{ empresa.aliquota_iss.toFixed(2).replace('.', ',') }}%</td>
+          <td class="numero">{{ empresa.notas_count }}</td>
+          <td class="acoes">
+            <a class="botao link pequeno" [routerLink]="['/empresas', empresa.id]">Editar</a>
+            <button
+              type="button"
+              class="botao link perigo pequeno"
+              [disabled]="!!empresa.notas_count"
+              [title]="empresa.notas_count ? 'Empresas com notas emitidas não podem ser excluídas' : ''"
+              (click)="excluir(empresa)"
+            >
+              Excluir
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="vazio">
+            {{ carregando() ? 'Carregando…' : 'Nenhuma empresa encontrada.' }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

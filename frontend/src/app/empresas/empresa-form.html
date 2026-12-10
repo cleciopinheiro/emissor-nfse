@@ -1,0 +1,88 @@
+<div class="cabecalho-pagina">
+  <div>
+    <h1>{{ edicao ? 'Editar empresa' : 'Nova empresa' }}</h1>
+    <p>Dados do prestador que aparecerão na NFS-e.</p>
+  </div>
+</div>
+
+@if (opcoes$ | async; as opcoes) {
+  <form class="cartao formulario" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+    <div class="secao-formulario">Identificação</div>
+
+    <div class="campo terco">
+      <label for="cnpj">CNPJ *</label>
+      <input id="cnpj" formControlName="cnpj" appMascaraDocumento="cnpj" placeholder="00.000.000/0000-00" />
+      <span class="dica">Aceita o novo CNPJ alfanumérico.</span>
+      <small class="erro-campo">{{ erro(form.controls.cnpj) }}</small>
+    </div>
+    <div class="campo terco">
+      <label for="inscricao_municipal">Inscrição municipal *</label>
+      <input id="inscricao_municipal" formControlName="inscricao_municipal" />
+      <small class="erro-campo">{{ erro(form.controls.inscricao_municipal) }}</small>
+    </div>
+    <div class="campo terco">
+      <label for="regime_tributario">Regime tributário *</label>
+      <select id="regime_tributario" formControlName="regime_tributario">
+        @for (regime of opcoes.regimes_tributarios; track regime.valor) {
+          <option [value]="regime.valor">{{ regime.descricao }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="campo metade">
+      <label for="razao_social">Razão social *</label>
+      <input id="razao_social" formControlName="razao_social" />
+      <small class="erro-campo">{{ erro(form.controls.razao_social) }}</small>
+    </div>
+    <div class="campo metade">
+      <label for="nome_fantasia">Nome fantasia</label>
+      <input id="nome_fantasia" formControlName="nome_fantasia" />
+      <small class="erro-campo">{{ erro(form.controls.nome_fantasia) }}</small>
+    </div>
+
+    <div class="secao-formulario">Contato e endereço</div>
+
+    <div class="campo metade">
+      <label for="email">E-mail *</label>
+      <input id="email" type="email" formControlName="email" />
+      <small class="erro-campo">{{ erro(form.controls.email) }}</small>
+    </div>
+    <div class="campo metade">
+      <label for="telefone">Telefone</label>
+      <input id="telefone" formControlName="telefone" placeholder="(00) 0000-0000" />
+    </div>
+    <div class="campo metade">
+      <label for="endereco">Endereço</label>
+      <input id="endereco" formControlName="endereco" />
+      <small class="erro-campo">{{ erro(form.controls.endereco) }}</small>
+    </div>
+    <div class="campo metade">
+      <label for="codigo_municipio">Município *</label>
+      <select id="codigo_municipio" formControlName="codigo_municipio">
+        <option value="" disabled>Selecione…</option>
+        @for (municipio of opcoes.municipios; track municipio.codigo) {
+          <option [value]="municipio.codigo">{{ municipio.nome }}</option>
+        }
+      </select>
+      <small class="erro-campo">{{ erro(form.controls.codigo_municipio) }}</small>
+    </div>
+
+    <div class="secao-formulario">Tributação</div>
+
+    <div class="campo quarto">
+      <label for="aliquota_iss">Alíquota de ISS (%) *</label>
+      <input id="aliquota_iss" type="number" step="0.01" min="2" max="5" formControlName="aliquota_iss" />
+      <span class="dica">Entre 2% e 5% (LC 116/2003).</span>
+      <small class="erro-campo">{{ erro(form.controls.aliquota_iss) }}</small>
+    </div>
+
+    <div class="acoes-formulario">
+      <a class="botao secundario" routerLink="/empresas">Cancelar</a>
+      <button class="botao" type="submit" [disabled]="salvando()">
+        {{ salvando() ? 'Salvando…' : 'Salvar empresa' }}
+      </button>
+    </div>
+  </form>
+} @else {
+  <div class="cartao vazio">Carregando…</div>
+}
