@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\EmpresaController;
+use App\Http\Controllers\MonitoramentoController;
 use App\Http\Controllers\NotaFiscalController;
 use App\Http\Controllers\OpcoesController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('opcoes', OpcoesController::class);
+Route::get('monitoramento', [MonitoramentoController::class, 'painel']);
 
 Route::apiResource('empresas', EmpresaController::class);
 
@@ -19,3 +21,4 @@ Route::controller(NotaFiscalController::class)->prefix('notas-fiscais/{notaFisca
     Route::get('pdf', 'pdf');
     Route::get('xml', 'xml');
 });
+Route::get('notas-fiscais/{notaFiscal}/eventos', [MonitoramentoController::class, 'linhaDoTempo']);
