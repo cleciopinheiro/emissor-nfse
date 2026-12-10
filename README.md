@@ -30,6 +30,8 @@ que automatizei quando trabalhei em um escritório de contabilidade.
   padrão nacional, com dígito verificador módulo 11.
 - **Documentos:** XML com estrutura inspirada no leiaute nacional (`NFSe` / `DPS`) e PDF com QR Code.
 - **Cancelamento** com justificativa (mínimo de 15 caracteres), refletido no PDF com carimbo.
+- **Monitoramento ao vivo:** status do worker, fila, tempo médio de autorização e taxa de rejeição, diagrama do fluxo
+  e a linha do tempo de cada nota com a duração de cada etapa (API → fila → worker → emissor → resultado).
 
 ## Stack
 
@@ -133,6 +135,9 @@ O atraso de processamento pode ser ajustado em `NFSE_SIMULADOR_ATRASO_SEGUNDOS` 
 | `POST` | `/api/notas-fiscais/{id}/cancelar` | Cancela nota autorizada |
 | `GET` | `/api/notas-fiscais/{id}/pdf` | Download do PDF |
 | `GET` | `/api/notas-fiscais/{id}/xml` | Download do XML |
+| `GET` | `/api/notas-fiscais/resumo` | Totais por status e valores autorizados |
+| `GET` | `/api/notas-fiscais/{id}/eventos` | Linha do tempo da nota (etapas com duração em ms) |
+| `GET` | `/api/monitoramento` | Worker, fila, indicadores do dia e eventos recentes |
 
 ## Estrutura
 
