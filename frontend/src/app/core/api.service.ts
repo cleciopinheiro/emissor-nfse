@@ -9,6 +9,8 @@ import {
   NotaFiscal,
   Opcoes,
   Paginado,
+  ResumoNotas,
+  TipoDocumento,
 } from './models';
 
 const API = '/api';
@@ -47,13 +49,9 @@ export class ApiService {
   // Notas fiscais
 
   listarNotas(filtros: FiltrosNotas): Observable<Paginado<NotaFiscal>> {
-    let params = new HttpParams();
-    for (const [chave, valor] of Object.entries(filtros)) {
-      if (valor !== null && valor !== undefined && valor !== '') {
-        params = params.set(chave, String(valor));
-      }
-    }
-    return this.http.get<Paginado<NotaFiscal>>(`${API}/notas-fiscais`, { params });
+    return this.http.get<Paginado<NotaFiscal>>(`${API}/notas-fiscais`, {
+      params: this.parametros(filtros),
+    });
   }
 
   emitirNota(dados: EmitirNotaPayload): Observable<NotaFiscal> {
@@ -68,7 +66,47 @@ export class ApiService {
       .pipe(map((r) => r.data));
   }
 
-  urlDocumento(nota: NotaFiscal, tipo: 'pdf' | 'xml'): string {
-    return `${API}/notas-fiscais/${nota.id}/${tipo}`;
+  resumoNotas(filtros: FiltrosNotas): Observable<ResumoNotas> {
+    const { empresa_id, busca } = filtros;
+    return this.http
+      .get<{ data: ResumoNotas }>(`${API}/notas-fiscais/resumo`, {
+        params: this.parametros({ empresa_id, busca }),
+      })
+      .pipe(map((r) => r.data));
   }
+
+  /**
+   * Baixa o PDF ou XML pela API (em vez de um link direto), para que a tela possa
+   * mostrar o carregamento e tratar erros. O nome do arquivo vem do Content-Disposition.
+   */
+  baixarDocumento(nota: NotaFiscal, tipo: TipoDocumento): Observable<void> {
+    return this.http
+      .get(`${API}/notas-fiscais/${nota.id}/${tipo}`, { responseType: 'blob', observe: 'response' })
+      .pipe(
+        map((resposta) => {
+          const disposicao = resposta.headers.get('Content-Disposition') ?? '';
+          const nome = /filename="?([^";]+)"?/.exec(disposicao)?.[1] ?? `NFSe_${nota.numero_nfse}.${tipo}`;
+          salvarArquivo(resposta.body!, nome);
+        }),
+      );
+  }
+
+  private parametros(valores: object): HttpParams {
+    let params = new HttpParams();
+    for (const [chave, valor] of Object.entries(valores)) {
+      if (valor !== null && valor !== undefined && valor !== '') {
+        params = params.set(chave, String(valor));
+      }
+    }
+    return params;
+  }
+}
+
+function salvarArquivo(conteudo: Blob, nome: string): void {
+  const url = URL.createObjectURL(conteudo);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nome;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

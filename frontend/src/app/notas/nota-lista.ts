@@ -2,29 +2,58 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { mensagemDeErro } from '../core/erros';
-import { Empresa, FiltrosNotas, NotaFiscal, Paginado } from '../core/models';
+import {
+  Empresa,
+  FiltrosNotas,
+  NotaFiscal,
+  Paginado,
+  ResumoNotas,
+  StatusNota,
+  TipoDocumento,
+} from '../core/models';
 import { NotificacaoService } from '../core/notificacao.service';
+import { Icone } from '../shared/icone';
 
 /** Intervalo de consulta enquanto houver notas em processamento. */
 const INTERVALO_ATUALIZACAO_MS = 2000;
 
+interface CartaoStatus {
+  status: StatusNota;
+  rotulo: string;
+}
+
 @Component({
   selector: 'app-nota-lista',
-  imports: [RouterLink, FormsModule, CurrencyPipe, DatePipe],
+  imports: [RouterLink, FormsModule, CurrencyPipe, DatePipe, Icone],
   templateUrl: './nota-lista.html',
+  styleUrl: './nota-lista.scss',
 })
 export class NotaLista implements OnInit {
-  protected readonly api = inject(ApiService);
+  private readonly api = inject(ApiService);
   private readonly notificacao = inject(NotificacaoService);
   private temporizador?: ReturnType<typeof setTimeout>;
   private temporizadorBusca?: ReturnType<typeof setTimeout>;
+  private readonly statusAnteriores = new Map<number, StatusNota>();
+
+  protected readonly cartoesStatus: CartaoStatus[] = [
+    { status: 'autorizada', rotulo: 'Autorizadas' },
+    { status: 'processando', rotulo: 'Processando' },
+    { status: 'rejeitada', rotulo: 'Rejeitadas' },
+    { status: 'cancelada', rotulo: 'Canceladas' },
+  ];
+  protected readonly linhasEsqueleto = Array.from({ length: 6 }, (_, i) => i);
 
   protected readonly empresas = signal<Empresa[]>([]);
   protected readonly pagina = signal<Paginado<NotaFiscal> | null>(null);
-  protected readonly carregando = signal(true);
+  protected readonly resumo = signal<ResumoNotas | null>(null);
+  protected readonly atualizando = signal(false);
   protected readonly filtros: FiltrosNotas = { empresa_id: null, status: '', busca: '', page: 1 };
+
+  /** Downloads em andamento, no formato "idDaNota:tipo". */
+  protected readonly baixando = signal<ReadonlySet<string>>(new Set());
 
   protected readonly detalhe = signal<NotaFiscal | null>(null);
   protected readonly cancelando = signal<NotaFiscal | null>(null);
@@ -32,12 +61,19 @@ export class NotaLista implements OnInit {
   protected motivoCancelamento = '';
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.temporizador));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.temporizador);
+      clearTimeout(this.temporizadorBusca);
+    });
   }
 
   ngOnInit(): void {
     this.api.listarEmpresas().subscribe((empresas) => this.empresas.set(empresas));
     this.carregar();
+  }
+
+  get possuiFiltros(): boolean {
+    return !!(this.filtros.empresa_id || this.filtros.status || this.filtros.busca);
   }
 
   protected filtrar(): void {
@@ -50,9 +86,56 @@ export class NotaLista implements OnInit {
     this.temporizadorBusca = setTimeout(() => this.filtrar(), 300);
   }
 
+  /** Os cartões de status funcionam como filtro: clicar de novo remove o filtro. */
+  protected alternarStatus(status: StatusNota): void {
+    this.filtros.status = this.filtros.status === status ? '' : status;
+    this.filtrar();
+  }
+
+  protected limparFiltros(): void {
+    Object.assign(this.filtros, { empresa_id: null, status: '', busca: '' });
+    this.filtrar();
+  }
+
   protected irParaPagina(page: number): void {
     this.filtros.page = page;
     this.carregar();
+  }
+
+  protected atualizar(): void {
+    this.carregar();
+  }
+
+  protected possuiDocumento(nota: NotaFiscal): boolean {
+    return nota.status === 'autorizada' || nota.status === 'cancelada';
+  }
+
+  protected estaBaixando(nota: NotaFiscal, tipo: TipoDocumento): boolean {
+    return this.baixando().has(`${nota.id}:${tipo}`);
+  }
+
+  protected baixar(nota: NotaFiscal, tipo: TipoDocumento, evento?: Event): void {
+    evento?.stopPropagation();
+    const chave = `${nota.id}:${tipo}`;
+    if (this.baixando().has(chave)) {
+      return;
+    }
+
+    this.baixando.update((atual) => new Set(atual).add(chave));
+    const concluir = () =>
+      this.baixando.update((atual) => {
+        const proximo = new Set(atual);
+        proximo.delete(chave);
+        return proximo;
+      });
+
+    this.api.baixarDocumento(nota, tipo).subscribe({
+      next: concluir,
+      error: (erro) => {
+        concluir();
+        this.notificacao.erro(mensagemDeErro(erro));
+      },
+    });
   }
 
   protected abrirCancelamento(nota: NotaFiscal): void {
@@ -83,27 +166,29 @@ export class NotaLista implements OnInit {
 
   private carregar(): void {
     clearTimeout(this.temporizador);
-    this.carregando.set(true);
+    this.atualizando.set(true);
 
-    this.api.listarNotas(this.filtros).subscribe({
-      next: (pagina) => {
+    forkJoin({
+      pagina: this.api.listarNotas(this.filtros),
+      resumo: this.api.resumoNotas(this.filtros),
+    }).subscribe({
+      next: ({ pagina, resumo }) => {
         this.pagina.set(pagina);
-        this.carregando.set(false);
+        this.resumo.set(resumo);
+        this.atualizando.set(false);
         this.notificarMudancas(pagina.data);
 
-        // Enquanto o emissor simulado processa alguma nota, a lista se atualiza sozinha.
-        if (pagina.data.some((n) => n.status === 'processando')) {
+        // Enquanto o emissor simulado processa alguma nota, a tela se atualiza sozinha.
+        if (resumo.por_status.processando > 0) {
           this.temporizador = setTimeout(() => this.carregar(), INTERVALO_ATUALIZACAO_MS);
         }
       },
       error: (erro) => {
-        this.carregando.set(false);
+        this.atualizando.set(false);
         this.notificacao.erro(mensagemDeErro(erro));
       },
     });
   }
-
-  private statusAnteriores = new Map<number, string>();
 
   /** Avisa quando uma nota que estava em processamento é autorizada ou rejeitada. */
   private notificarMudancas(notas: NotaFiscal[]): void {

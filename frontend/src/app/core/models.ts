@@ -24,9 +24,18 @@ export type EmpresaPayload = Omit<
   'id' | 'cnpj_formatado' | 'municipio' | 'regime_tributario_descricao' | 'notas_count'
 >;
 
+export type TipoDocumento = 'pdf' | 'xml';
+
+export interface ResumoNotas {
+  total: number;
+  por_status: Record<StatusNota, number>;
+  valor_autorizado: number;
+  iss_autorizado: number;
+}
+
 export interface NotaFiscal {
   id: number;
-  empresa: { id: number; razao_social: string; cnpj_formatado: string };
+  empresa: { id: number; razao_social: string; nome_fantasia: string | null; cnpj_formatado: string };
   serie_dps: string;
   numero_dps: number;
   numero_nfse: number | null;

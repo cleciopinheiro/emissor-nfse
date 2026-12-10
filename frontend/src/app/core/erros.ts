@@ -7,6 +7,12 @@ export function mensagemDeErro(erro: unknown): string {
     if (erro.status === 0) {
       return 'Não foi possível conectar à API. Verifique se os containers estão rodando.';
     }
+    if (erro.error instanceof Blob) {
+      // Em downloads (responseType: 'blob') o corpo do erro não vem como JSON.
+      return erro.status === 409
+        ? 'A nota ainda não foi autorizada, por isso não possui documento.'
+        : `Não foi possível baixar o arquivo (HTTP ${erro.status}).`;
+    }
     return erro.error?.message ?? `Erro inesperado (HTTP ${erro.status}).`;
   }
   return 'Erro inesperado.';

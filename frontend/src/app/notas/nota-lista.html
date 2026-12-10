@@ -1,161 +1,274 @@
 <div class="cabecalho-pagina">
   <div>
     <h1>Notas fiscais</h1>
-    <p>NFS-e emitidas pelo emissor simulado. Baixe o PDF ou o XML das notas autorizadas.</p>
+    <p>Acompanhe a autorização das NFS-e e baixe o PDF ou o XML.</p>
   </div>
-  <a class="botao" routerLink="/notas-fiscais/emitir">+ Emitir NFS-e</a>
+  <div class="acoes-cabecalho">
+    <button type="button" class="botao secundario" (click)="atualizar()" [disabled]="atualizando()"
+      title="Atualizar lista">
+      <app-icone nome="atualizar" [class.girar]="atualizando()" />
+      <span class="rotulo-opcional">Atualizar</span>
+    </button>
+    <a class="botao" routerLink="/notas-fiscais/emitir">
+      <app-icone nome="mais" /> Emitir NFS-e
+    </a>
+  </div>
 </div>
 
-<div class="filtros">
-  <select [(ngModel)]="filtros.empresa_id" (ngModelChange)="filtrar()" aria-label="Filtrar por empresa">
-    <option [ngValue]="null">Todas as empresas</option>
-    @for (empresa of empresas(); track empresa.id) {
-      <option [ngValue]="empresa.id">{{ empresa.nome_fantasia || empresa.razao_social }}</option>
+<!-- Resumo -->
+<section class="resumo" aria-label="Resumo das notas">
+  <div class="cartao-resumo destaque">
+    <span class="rotulo">Valor autorizado</span>
+    @if (resumo(); as r) {
+      <strong class="valor">{{ r.valor_autorizado | currency }}</strong>
+      <span class="detalhe">ISS {{ r.iss_autorizado | currency }} · {{ r.total }} notas no total</span>
+    } @else {
+      <span class="esqueleto largo"></span><span class="esqueleto curto"></span>
     }
-  </select>
-  <select [(ngModel)]="filtros.status" (ngModelChange)="filtrar()" aria-label="Filtrar por status">
-    <option value="">Todos os status</option>
-    <option value="processando">Processando</option>
-    <option value="autorizada">Autorizada</option>
-    <option value="rejeitada">Rejeitada</option>
-    <option value="cancelada">Cancelada</option>
-  </select>
-  <input
-    type="search"
-    placeholder="Buscar por tomador ou número da NFS-e…"
-    [(ngModel)]="filtros.busca"
-    (ngModelChange)="buscar()"
-  />
-</div>
+  </div>
 
-<div class="tabela-container">
-  <table>
-    <thead>
-      <tr>
-        <th>NFS-e</th>
-        <th>Prestador</th>
-        <th>Tomador</th>
-        <th>Emissão</th>
-        <th class="numero">Valor</th>
-        <th class="numero">ISS</th>
-        <th>Status</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (nota of pagina()?.data; track nota.id) {
-        <tr>
-          <td>
-            <strong>{{ nota.numero_nfse ? 'Nº ' + nota.numero_nfse : '—' }}</strong>
-            <span class="secundario">DPS {{ nota.serie_dps }}/{{ nota.numero_dps }}</span>
-          </td>
-          <td>
-            {{ nota.empresa.razao_social }}
-            <span class="secundario mono">{{ nota.empresa.cnpj_formatado }}</span>
-          </td>
-          <td>
-            {{ nota.tomador.nome }}
-            <span class="secundario mono">{{ nota.tomador.documento_formatado }}</span>
-          </td>
-          <td>{{ nota.data_emissao | date: 'dd/MM/yyyy HH:mm' }}</td>
-          <td class="numero">{{ nota.valor_servicos | currency }}</td>
-          <td class="numero">{{ nota.valor_iss | currency }}</td>
-          <td>
-            <span class="etiqueta {{ nota.status }}" [title]="nota.motivo_rejeicao ?? ''">
-              @if (nota.status === 'processando') {
-                <span class="girando" aria-hidden="true"></span>
-              }
-              {{ nota.status_descricao }}
-            </span>
-          </td>
-          <td class="acoes">
-            @if (nota.status === 'autorizada' || nota.status === 'cancelada') {
-              <a class="botao secundario pequeno" [href]="api.urlDocumento(nota, 'pdf')" download>PDF</a>
-              <a class="botao secundario pequeno" [href]="api.urlDocumento(nota, 'xml')" download>XML</a>
-            }
-            <button type="button" class="botao link pequeno" (click)="detalhe.set(nota)">Detalhes</button>
-          </td>
-        </tr>
-      } @empty {
-        <tr>
-          <td colspan="8" class="vazio">
-            {{ carregando() ? 'Carregando…' : 'Nenhuma nota fiscal encontrada.' }}
-          </td>
-        </tr>
+  @for (cartao of cartoesStatus; track cartao.status) {
+    <button type="button" class="cartao-resumo status {{ cartao.status }}"
+      [class.ativo]="filtros.status === cartao.status" [attr.aria-pressed]="filtros.status === cartao.status"
+      (click)="alternarStatus(cartao.status)" [title]="'Filtrar notas: ' + cartao.rotulo">
+      <span class="rotulo"><span class="ponto"></span>{{ cartao.rotulo }}</span>
+      @if (resumo(); as r) {
+        <strong class="valor">{{ r.por_status[cartao.status] }}</strong>
+      } @else {
+        <span class="esqueleto curto"></span>
       }
-    </tbody>
-  </table>
-</div>
-
-@if (pagina()?.meta; as meta) {
-  @if (meta.last_page > 1) {
-    <div class="paginacao">
-      <span>Página {{ meta.current_page }} de {{ meta.last_page }} · {{ meta.total }} notas</span>
-      <div>
-        <button class="botao secundario pequeno" [disabled]="meta.current_page === 1" (click)="irParaPagina(meta.current_page - 1)">
-          ← Anterior
-        </button>
-        <button class="botao secundario pequeno" [disabled]="meta.current_page === meta.last_page" (click)="irParaPagina(meta.current_page + 1)">
-          Próxima →
-        </button>
-      </div>
-    </div>
+    </button>
   }
-}
+</section>
 
+<!-- Filtros + tabela -->
+<section class="painel">
+  <div class="barra-filtros">
+    <label class="campo-busca">
+      <app-icone nome="busca" />
+      <input type="search" placeholder="Buscar por tomador ou nº da NFS-e" [(ngModel)]="filtros.busca"
+        (ngModelChange)="buscar()" aria-label="Buscar notas" />
+    </label>
+    <select [(ngModel)]="filtros.empresa_id" (ngModelChange)="filtrar()" aria-label="Filtrar por empresa">
+      <option [ngValue]="null">Todas as empresas</option>
+      @for (empresa of empresas(); track empresa.id) {
+        <option [ngValue]="empresa.id">{{ empresa.nome_fantasia || empresa.razao_social }}</option>
+      }
+    </select>
+    @if (possuiFiltros) {
+      <button type="button" class="botao link" (click)="limparFiltros()">
+        <app-icone nome="fechar" [tamanho]="14" /> Limpar filtros
+      </button>
+    }
+  </div>
+
+  <div class="tabela-rolagem" [class.atualizando]="atualizando() && pagina()">
+    <table class="tabela-notas">
+      <thead>
+        <tr>
+          <th>NFS-e</th>
+          <th>Tomador</th>
+          <th class="col-prestador">Prestador</th>
+          <th class="col-emissao">Emissão</th>
+          <th class="numero">Valor</th>
+          <th>Status</th>
+          <th class="acoes"><span class="sr-only">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (pagina(); as p) {
+          @for (nota of p.data; track nota.id) {
+            <tr class="linha-clicavel" (click)="detalhe.set(nota)">
+              <td>
+                @if (nota.numero_nfse) {
+                  <strong class="numero-nota">Nº {{ nota.numero_nfse }}</strong>
+                } @else {
+                  <strong class="numero-nota sem-numero">—</strong>
+                }
+                <span class="secundario">DPS {{ nota.serie_dps }}/{{ nota.numero_dps }}</span>
+              </td>
+              <td class="texto-limitado">
+                <span class="principal" [title]="nota.tomador.nome">{{ nota.tomador.nome }}</span>
+                <span class="secundario mono">{{ nota.tomador.documento_formatado }}</span>
+              </td>
+              <td class="col-prestador texto-limitado">
+                <span class="principal" [title]="nota.empresa.razao_social">
+                  {{ nota.empresa.nome_fantasia || nota.empresa.razao_social }}
+                </span>
+                <span class="secundario mono">{{ nota.empresa.cnpj_formatado }}</span>
+              </td>
+              <td class="col-emissao">
+                {{ nota.data_emissao | date: 'dd/MM/yyyy' }}
+                <span class="secundario">{{ nota.data_emissao | date: 'HH:mm' }}</span>
+              </td>
+              <td class="numero">
+                <strong>{{ nota.valor_servicos | currency }}</strong>
+                <span class="secundario">ISS {{ nota.valor_iss | currency }}{{ nota.iss_retido ? ' (retido)' : '' }}</span>
+              </td>
+              <td>
+                <span class="etiqueta {{ nota.status }}" [title]="nota.motivo_rejeicao ?? ''">
+                  @if (nota.status === 'processando') {
+                    <span class="girando" aria-hidden="true"></span>
+                  }
+                  {{ nota.status_descricao }}
+                </span>
+              </td>
+              <td class="acoes">
+                <div class="grupo-acoes">
+                  @if (possuiDocumento(nota)) {
+                    <button type="button" class="botao-acao" (click)="baixar(nota, 'pdf', $event)"
+                      [disabled]="estaBaixando(nota, 'pdf')" [attr.aria-busy]="estaBaixando(nota, 'pdf')"
+                      title="Baixar PDF">
+                      @if (estaBaixando(nota, 'pdf')) { <span class="girando"></span> } @else { <app-icone nome="pdf" [tamanho]="15" /> }
+                      PDF
+                    </button>
+                    <button type="button" class="botao-acao" (click)="baixar(nota, 'xml', $event)"
+                      [disabled]="estaBaixando(nota, 'xml')" [attr.aria-busy]="estaBaixando(nota, 'xml')"
+                      title="Baixar XML">
+                      @if (estaBaixando(nota, 'xml')) { <span class="girando"></span> } @else { <app-icone nome="xml" [tamanho]="15" /> }
+                      XML
+                    </button>
+                  }
+                  <button type="button" class="botao-acao so-icone" title="Ver detalhes"
+                    (click)="detalhe.set(nota); $event.stopPropagation()">
+                    <app-icone nome="olho" [tamanho]="15" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7">
+                <div class="estado-vazio">
+                  <app-icone nome="vazio" [tamanho]="36" />
+                  <strong>Nenhuma nota encontrada</strong>
+                  @if (possuiFiltros) {
+                    <span>Tente ajustar ou limpar os filtros.</span>
+                    <button type="button" class="botao secundario pequeno" (click)="limparFiltros()">Limpar filtros</button>
+                  } @else {
+                    <span>Emita a primeira NFS-e para vê-la aqui.</span>
+                    <a class="botao pequeno" routerLink="/notas-fiscais/emitir">Emitir NFS-e</a>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        } @else {
+          @for (linha of linhasEsqueleto; track linha) {
+            <tr class="linha-esqueleto">
+              <td><span class="esqueleto curto"></span><span class="esqueleto mini"></span></td>
+              <td><span class="esqueleto largo"></span><span class="esqueleto curto"></span></td>
+              <td class="col-prestador"><span class="esqueleto largo"></span></td>
+              <td class="col-emissao"><span class="esqueleto curto"></span></td>
+              <td class="numero"><span class="esqueleto curto"></span></td>
+              <td><span class="esqueleto pilula"></span></td>
+              <td></td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (pagina()?.meta; as meta) {
+    @if (meta.total > 0) {
+      <footer class="rodape-tabela">
+        <span>
+          Mostrando {{ (meta.current_page - 1) * meta.per_page + 1 }}–{{ (meta.current_page - 1) * meta.per_page + pagina()!.data.length }}
+          de {{ meta.total }}
+        </span>
+        @if (meta.last_page > 1) {
+          <div class="paginas">
+            <button class="botao secundario pequeno" [disabled]="meta.current_page === 1"
+              (click)="irParaPagina(meta.current_page - 1)">← Anterior</button>
+            <span>{{ meta.current_page }} / {{ meta.last_page }}</span>
+            <button class="botao secundario pequeno" [disabled]="meta.current_page === meta.last_page"
+              (click)="irParaPagina(meta.current_page + 1)">Próxima →</button>
+          </div>
+        }
+      </footer>
+    }
+  }
+</section>
+
+<!-- Detalhes -->
 @if (detalhe(); as nota) {
   <div class="modal-fundo" (click)="detalhe.set(null)">
-    <div class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-      <h2>
-        {{ nota.numero_nfse ? 'NFS-e nº ' + nota.numero_nfse : 'DPS nº ' + nota.numero_dps }}
+    <div class="modal modal-detalhe" role="dialog" aria-modal="true" aria-labelledby="titulo-detalhe"
+      (click)="$event.stopPropagation()">
+      <header class="modal-cabecalho">
+        <div>
+          <span class="sobretitulo">{{ nota.numero_nfse ? 'NFS-e' : 'DPS' }}</span>
+          <h2 id="titulo-detalhe">Nº {{ nota.numero_nfse ?? nota.numero_dps }}</h2>
+        </div>
         <span class="etiqueta {{ nota.status }}">{{ nota.status_descricao }}</span>
-      </h2>
+        <button type="button" class="botao-acao so-icone fechar" (click)="detalhe.set(null)" title="Fechar">
+          <app-icone nome="fechar" />
+        </button>
+      </header>
+
+      @if (nota.motivo_rejeicao) {
+        <div class="aviso erro"><strong>{{ nota.codigo_rejeicao }}</strong> {{ nota.motivo_rejeicao }}</div>
+      }
+      @if (nota.motivo_cancelamento) {
+        <div class="aviso neutro">
+          Cancelada em {{ nota.data_cancelamento | date: 'dd/MM/yyyy HH:mm' }}: {{ nota.motivo_cancelamento }}
+        </div>
+      }
+
+      <div class="valores-destaque">
+        <div><span>Valor dos serviços</span><strong>{{ nota.valor_servicos | currency }}</strong></div>
+        <div><span>ISS ({{ nota.aliquota_iss }}%){{ nota.iss_retido ? ' retido' : '' }}</span><strong>{{ nota.valor_iss | currency }}</strong></div>
+        <div><span>Valor líquido</span><strong>{{ nota.valor_liquido | currency }}</strong></div>
+      </div>
+
       <dl class="detalhes">
-        @if (nota.motivo_rejeicao) {
-          <dt>Rejeição</dt>
-          <dd><strong>{{ nota.codigo_rejeicao }}</strong> — {{ nota.motivo_rejeicao }}</dd>
-        }
-        @if (nota.motivo_cancelamento) {
-          <dt>Cancelamento</dt>
-          <dd>{{ nota.data_cancelamento | date: 'dd/MM/yyyy HH:mm' }} — {{ nota.motivo_cancelamento }}</dd>
-        }
-        @if (nota.chave_acesso) {
-          <dt>Chave de acesso</dt>
-          <dd class="mono">{{ nota.chave_acesso }}</dd>
-          <dt>Cód. verificação</dt>
-          <dd class="mono">{{ nota.codigo_verificacao }}</dd>
-        }
-        <dt>Competência</dt>
-        <dd>{{ nota.competencia | date: 'MM/yyyy' : '+0000' }}</dd>
         <dt>Prestador</dt>
-        <dd>{{ nota.empresa.razao_social }}</dd>
+        <dd>{{ nota.empresa.razao_social }}<br /><span class="mono">{{ nota.empresa.cnpj_formatado }}</span></dd>
         <dt>Tomador</dt>
-        <dd>{{ nota.tomador.nome }} ({{ nota.tomador.documento_formatado }})</dd>
+        <dd>{{ nota.tomador.nome }}<br /><span class="mono">{{ nota.tomador.documento_formatado }}</span></dd>
         <dt>Serviço</dt>
         <dd>{{ nota.codigo_servico }} — {{ nota.descricao_servico }}</dd>
         <dt>Discriminação</dt>
-        <dd style="white-space: pre-line">{{ nota.discriminacao }}</dd>
-        <dt>Valor dos serviços</dt>
-        <dd>{{ nota.valor_servicos | currency }}</dd>
-        <dt>ISS ({{ nota.aliquota_iss }}%)</dt>
-        <dd>{{ nota.valor_iss | currency }} {{ nota.iss_retido ? '(retido pelo tomador)' : '' }}</dd>
-        <dt>Valor líquido</dt>
-        <dd><strong>{{ nota.valor_liquido | currency }}</strong></dd>
-      </dl>
-      <div class="acoes-formulario">
-        @if (nota.status === 'autorizada') {
-          <button type="button" class="botao link perigo" (click)="abrirCancelamento(nota)">Cancelar nota</button>
+        <dd class="quebra-linha">{{ nota.discriminacao }}</dd>
+        <dt>Competência</dt>
+        <dd>{{ nota.competencia | date: 'MM/yyyy' : '+0000' }}</dd>
+        <dt>Emissão</dt>
+        <dd>{{ nota.data_emissao | date: 'dd/MM/yyyy HH:mm:ss' }}</dd>
+        @if (nota.chave_acesso) {
+          <dt>Chave de acesso</dt>
+          <dd class="mono chave">{{ nota.chave_acesso }}</dd>
+          <dt>Cód. verificação</dt>
+          <dd class="mono">{{ nota.codigo_verificacao }}</dd>
         }
-        <button type="button" class="botao secundario" (click)="detalhe.set(null)">Fechar</button>
-      </div>
+      </dl>
+
+      <footer class="modal-rodape">
+        @if (nota.status === 'autorizada') {
+          <button type="button" class="botao link perigo" (click)="abrirCancelamento(nota)">
+            <app-icone nome="cancelar" [tamanho]="15" /> Cancelar nota
+          </button>
+        }
+        <span class="espaco"></span>
+        @if (possuiDocumento(nota)) {
+          <button type="button" class="botao secundario" (click)="baixar(nota, 'xml')" [disabled]="estaBaixando(nota, 'xml')">
+            @if (estaBaixando(nota, 'xml')) { <span class="girando"></span> Baixando… } @else { <app-icone nome="xml" /> XML }
+          </button>
+          <button type="button" class="botao" (click)="baixar(nota, 'pdf')" [disabled]="estaBaixando(nota, 'pdf')">
+            @if (estaBaixando(nota, 'pdf')) { <span class="girando"></span> Baixando… } @else { <app-icone nome="pdf" /> PDF }
+          </button>
+        }
+      </footer>
     </div>
   </div>
 }
 
+<!-- Cancelamento -->
 @if (cancelando(); as nota) {
   <div class="modal-fundo" (click)="cancelando.set(null)">
     <div class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
       <h2>Cancelar NFS-e nº {{ nota.numero_nfse }}</h2>
+      <p class="texto-suave">O cancelamento não pode ser desfeito. O PDF passará a exibir o carimbo "CANCELADA".</p>
       <div class="campo">
         <label for="motivo">Motivo do cancelamento *</label>
         <textarea id="motivo" [(ngModel)]="motivoCancelamento" maxlength="255"
@@ -167,7 +280,7 @@
         <button type="button" class="botao perigo"
           [disabled]="motivoCancelamento.trim().length < 15 || enviandoCancelamento()"
           (click)="confirmarCancelamento()">
-          Confirmar cancelamento
+          @if (enviandoCancelamento()) { <span class="girando"></span> Cancelando… } @else { Confirmar cancelamento }
         </button>
       </div>
     </div>
