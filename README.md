@@ -32,6 +32,8 @@ que automatizei quando trabalhei em um escritório de contabilidade.
 - **Cancelamento** com justificativa (mínimo de 15 caracteres), refletido no PDF com carimbo.
 - **Monitoramento ao vivo:** status do worker, fila, tempo médio de autorização e taxa de rejeição, diagrama do fluxo
   e a linha do tempo de cada nota com a duração de cada etapa (API → fila → worker → emissor → resultado).
+- **Histórico de emissões:** todas as emissões com filtros e o log completo de cada uma (linha do tempo ou log
+  bruto), com opção de copiar ou baixar o `.log`.
 
 ## Stack
 
@@ -138,6 +140,8 @@ O atraso de processamento pode ser ajustado em `NFSE_SIMULADOR_ATRASO_SEGUNDOS` 
 | `GET` | `/api/notas-fiscais/resumo` | Totais por status e valores autorizados |
 | `GET` | `/api/notas-fiscais/{id}/eventos` | Linha do tempo da nota (etapas com duração em ms) |
 | `GET` | `/api/monitoramento` | Worker, fila, indicadores do dia e eventos recentes |
+| `GET` | `/api/monitoramento/historico` | Histórico de emissões com resumo do processo (filtros: `empresa_id`, `status`, `busca`, `data_inicio`, `data_fim`) |
+| `GET` | `/api/notas-fiscais/{id}/eventos/log` | Log completo da emissão em texto puro |
 
 ## Estrutura
 
