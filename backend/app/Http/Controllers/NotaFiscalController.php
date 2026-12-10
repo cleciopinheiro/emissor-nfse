@@ -7,6 +7,7 @@ use App\Http\Requests\CancelarNotaRequest;
 use App\Http\Requests\EmitirNotaRequest;
 use App\Http\Resources\NotaFiscalResource;
 use App\Models\NotaFiscal;
+use App\Services\DanfsePdf;
 use App\Services\EmissaoNotaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -66,5 +67,34 @@ class NotaFiscalController extends Controller
         $this->emissao->cancelar($notaFiscal, $request->validated('motivo'));
 
         return new NotaFiscalResource($notaFiscal->load('empresa'));
+    }
+
+    public function pdf(NotaFiscal $notaFiscal, DanfsePdf $danfse): Response
+    {
+        $this->garantirDocumento($notaFiscal);
+
+        return response($danfse->gerar($notaFiscal), Response::HTTP_OK, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$danfse->nomeArquivo($notaFiscal, 'pdf').'"',
+        ]);
+    }
+
+    public function xml(NotaFiscal $notaFiscal, DanfsePdf $danfse): Response
+    {
+        $this->garantirDocumento($notaFiscal);
+
+        return response($notaFiscal->xml, Response::HTTP_OK, [
+            'Content-Type' => 'application/xml; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$danfse->nomeArquivo($notaFiscal, 'xml').'"',
+        ]);
+    }
+
+    private function garantirDocumento(NotaFiscal $nota): void
+    {
+        abort_unless(
+            $nota->status->possuiDocumento(),
+            Response::HTTP_CONFLICT,
+            'A nota ainda não foi autorizada, por isso não possui documento para download.'
+        );
     }
 }

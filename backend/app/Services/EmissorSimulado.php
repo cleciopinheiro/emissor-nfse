@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
  */
 class EmissorSimulado
 {
+    public function __construct(private readonly NfseXmlBuilder $xmlBuilder) {}
+
     public function processar(NotaFiscal $nota): NotaFiscal
     {
         if ($nota->status !== StatusNota::Processando) {
@@ -71,6 +73,8 @@ class EmissorSimulado
             ]);
             $nota->setRelation('empresa', $empresa);
             $nota->chave_acesso = ChaveAcesso::gerar($nota);
+            // O XML autorizado é imutável: é gerado uma única vez e armazenado.
+            $nota->xml = $this->xmlBuilder->gerar($nota);
             $nota->save();
 
             return $nota;

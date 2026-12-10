@@ -12,4 +12,8 @@ Route::apiResource('empresas', EmpresaController::class);
 Route::apiResource('notas-fiscais', NotaFiscalController::class)
     ->only(['index', 'store', 'show'])
     ->parameters(['notas-fiscais' => 'notaFiscal']);
-Route::post('notas-fiscais/{notaFiscal}/cancelar', [NotaFiscalController::class, 'cancelar']);
+Route::controller(NotaFiscalController::class)->prefix('notas-fiscais/{notaFiscal}')->group(function () {
+    Route::post('cancelar', 'cancelar');
+    Route::get('pdf', 'pdf');
+    Route::get('xml', 'xml');
+});
