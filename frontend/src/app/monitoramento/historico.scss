@@ -18,7 +18,7 @@
 
 .col-emissao { white-space: nowrap; }
 .mono-pequeno { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; white-space: nowrap; }
-.secundario { color: var(--texto-suave); font-size: 0.8rem; }
+.secundario:not(.botao) { color: var(--texto-suave); font-size: 0.8rem; }
 
 /* Painel lateral */
 .painel-fundo {

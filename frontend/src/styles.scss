@@ -254,7 +254,7 @@ table {
     white-space: nowrap;
   }
 
-  .secundario {
+  .secundario:not(.botao) {
     display: block;
     color: var(--texto-suave);
     font-size: 0.8rem;
