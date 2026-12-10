@@ -18,7 +18,7 @@
             opacity: 0.10; transform: rotate(-32deg); letter-spacing: 4px;
         }
         .carimbo-cancelada {
-            position: fixed; top: 12%; right: 4%; padding: 6px 18px;
+            position: fixed; top: 47%; right: 6%; padding: 6px 18px;
             border: 4px solid #b91c1c; color: #b91c1c; font-size: 28px; font-weight: bold;
             transform: rotate(-12deg); opacity: 0.8;
         }

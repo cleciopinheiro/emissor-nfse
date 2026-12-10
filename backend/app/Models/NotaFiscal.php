@@ -42,6 +42,7 @@ class NotaFiscal extends Model
 
     public function descricaoServico(): string
     {
-        return config("nfse.servicos.{$this->codigo_servico}", '');
+        // Acesso direto ao array: o código contém ponto ("17.19"), que o config() trataria como separador.
+        return config('nfse.servicos')[$this->codigo_servico] ?? '';
     }
 }

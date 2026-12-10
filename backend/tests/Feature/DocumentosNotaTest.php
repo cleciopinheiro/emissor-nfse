@@ -40,6 +40,7 @@ class DocumentosNotaTest extends TestCase
         $this->assertSame('NFS'.$nota['chave_acesso'], (string) $xml->xpath('//n:infNFSe/@Id')[0]);
         $this->assertSame('2', (string) $xml->xpath('//n:infDPS/n:tpAmb')[0]);
         $this->assertSame('010101', (string) $xml->xpath('//n:cTribNac')[0]);
+        $this->assertSame('Análise e desenvolvimento de sistemas', (string) $xml->xpath('//n:xTribNac')[0]);
         $this->assertSame('52998224725', (string) $xml->xpath('//n:toma/n:CPF')[0]);
         $this->assertSame('Cliente & Filhos <Teste>', (string) $xml->xpath('//n:toma/n:xNome')[0]);
         $this->assertSame('2', (string) $xml->xpath('//n:tpRetISSQN')[0]);

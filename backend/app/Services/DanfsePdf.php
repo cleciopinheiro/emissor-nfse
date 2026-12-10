@@ -25,7 +25,11 @@ class DanfsePdf
             'documentoTomador' => Documento::formatar($nota->tomador_documento),
             'chaveFormatada' => trim(chunk_split($nota->chave_acesso, 4, ' ')),
             'qrCode' => $this->qrCode($nota),
-        ])->setPaper('a4')->output();
+        ])
+            ->setPaper('a4')
+            // Embute só os caracteres usados da fonte: o PDF cai de ~1 MB para algumas dezenas de KB.
+            ->setOption('enable_font_subsetting', true)
+            ->output();
     }
 
     public function nomeArquivo(NotaFiscal $nota, string $extensao): string
