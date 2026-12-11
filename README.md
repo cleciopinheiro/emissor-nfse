@@ -123,6 +123,67 @@ As rejeições existem só para demonstrar o fluxo:
 
 O atraso de processamento pode ser ajustado em `NFSE_SIMULADOR_ATRASO_SEGUNDOS` (`backend/.env`).
 
+## Monitoramento
+
+A página **Monitoramento** (http://localhost:8080/monitoramento) mostra o caminho de cada nota, da chegada da
+DPS na API até o resultado. Ela tem duas abas.
+
+<!-- Adicione aqui um print da aba "Ao vivo" e outro do log de uma emissão. -->
+
+### Ao vivo
+
+- **Indicadores:**
+  - se o worker da fila está online, pelo sinal que ele envia a cada volta do loop;
+  - os jobs pendentes e com falha;
+  - as notas em processamento;
+  - o tempo médio até a autorização;
+  - a taxa de rejeição do dia.
+- **Diagrama do fluxo:** API → Fila → Worker → Emissor → Resultado. A etapa em andamento pisca, as concluídas
+  ficam verdes e uma rejeição aparece em vermelho.
+- **Eventos em tempo real** e a **linha do tempo** da nota acompanhada, com o tempo entre as etapas.
+  Os dados são atualizados a cada 1,5 s.
+- **Simular emissão / Simular rejeição:** emitem uma nota fictícia na hora, para ver o processo acontecer.
+
+### Histórico de emissões
+
+- Lista todas as emissões, com filtros por empresa, status, período e busca.
+- Mostra a quantidade de etapas, o início e a duração total de cada processo.
+- O botão **Ver log** abre o log completo da emissão de duas formas: em **linha do tempo** ou como **log bruto**.
+  O log pode ser copiado ou baixado como `.log`.
+- O link do log fica na URL (`?nota=ID`) e pode ser compartilhado. Na tela de notas, o detalhe de cada nota tem o
+  atalho **Ver log da emissão**.
+
+### Etapas registradas
+
+Cada etapa é gravada na tabela `nota_fiscal_eventos`, com precisão de milissegundos:
+
+| Fase | Etapa | Quando acontece |
+|---|---|---|
+| API | `dps_recebida` | A DPS passou na validação |
+| API | `numeracao_reservada` | O número da DPS foi reservado (com *lock* na empresa) |
+| Fila | `enfileirada` | O job foi enviado para a fila (após o *commit*) |
+| Worker | `processamento_iniciado` | Um worker pegou o job (registra a tentativa e o tempo de espera na fila) |
+| Emissor | `transmitida_emissor` | A DPS foi enviada ao emissor simulado |
+| Emissor | `regras_validadas` | As regras de negócio foram conferidas |
+| Emissor | `nfse_numerada` | Foram gerados o número da NFS-e, o código de verificação e a chave de acesso |
+| Emissor | `xml_gerado` | O XML foi gerado e armazenado |
+| Resultado | `autorizada` / `rejeitada` / `falha` / `cancelada` | O desfecho da nota |
+
+Exemplo do log de uma emissão rejeitada (`GET /api/notas-fiscais/{id}/eventos/log`):
+
+```text
+2026-12-10 19:32:53.564 [SUCESSO] [api      ] dps_recebida           DPS recebida e validada pela API (...)
+2026-12-10 19:32:53.571 [SUCESSO] [api      ] numeracao_reservada    Reservado o número 8 da série 1 (...)
+2026-12-10 19:32:53.574 [INFO   ] [fila     ] enfileirada            DPS enviada para a fila de processamento.
+2026-12-10 19:32:54.528 [INFO   ] [worker   ] processamento_iniciado Worker da fila iniciou o processamento (tentativa 1 de 3). {"espera_na_fila_ms":954}
+2026-12-10 19:32:54.531 [INFO   ] [emissor  ] transmitida_emissor    DPS transmitida ao emissor simulado (ambiente de homologação).
+2026-12-10 19:32:55.540 [ERRO   ] [resultado] rejeitada              Rejeição E001: Valor dos serviços excede o limite do ambiente de simulação (R$ 100.000,00).
+```
+
+> As notas criadas antes do monitoramento não têm etapas registradas. Para recriar os dados de exemplo com o
+> histórico completo, rode `docker compose exec app php artisan migrate:fresh --seed`. Isso apaga as notas
+> existentes.
+
 ## API
 
 | Método | Rota | Descrição |
@@ -148,18 +209,20 @@ O atraso de processamento pode ser ajustado em `NFSE_SIMULADOR_ATRASO_SEGUNDOS` 
 ```
 ├── backend/                      # Laravel
 │   ├── app/
-│   │   ├── Enums/                # RegimeTributario, StatusNota
+│   │   ├── Enums/                # RegimeTributario, StatusNota, EtapaEmissao
 │   │   ├── Http/                 # Controllers, Form Requests, API Resources
 │   │   ├── Jobs/                 # ProcessarNotaFiscal (fila)
 │   │   ├── Services/             # Emissão, emissor simulado, XML e PDF
-│   │   └── Support/              # Documento (CPF/CNPJ), ChaveAcesso
+│   │   └── Support/              # Documento (CPF/CNPJ), ChaveAcesso, SinalWorker
 │   ├── config/nfse.php           # Municípios, serviços e regras do simulador
 │   └── tests/                    # Testes unitários e de API
 ├── frontend/                     # Angular
 │   └── src/app/
 │       ├── core/                 # Serviço da API, modelos, validações
 │       ├── empresas/             # Listagem e cadastro
-│       └── notas/                # Listagem, emissão e cancelamento
+│       ├── monitoramento/        # Ao vivo e histórico de emissões
+│       ├── notas/                # Listagem, emissão e cancelamento
+│       └── shared/               # Ícones, linha do tempo, máscaras
 └── docker-compose.yml
 ```
 
@@ -170,6 +233,10 @@ O atraso de processamento pode ser ajustado em `NFSE_SIMULADOR_ATRASO_SEGUNDOS` 
   O frontend mostra uma prévia com a mesma regra, mas o valor oficial é sempre o da API.
 - **XML imutável:** o XML é gerado uma única vez, na autorização, e armazenado, como acontece com o documento real.
 - **Idempotência:** reprocessar um job não altera notas já autorizadas ou rejeitadas.
+- **Rastreabilidade:** cada etapa da emissão vira um evento com data e hora em milissegundos, o que permite medir
+  o tempo de espera na fila e de processamento no emissor, e explicar uma rejeição.
+- **Saúde do worker sem infraestrutura extra:** o worker registra um sinal no cache a cada volta do loop
+  (`Queue::looping`). Se o último sinal tem mais de 20 s, a página mostra o worker como parado.
 - **Simplificações:** o XML não tem assinatura digital (XMLDSig) e não há integração com webservices reais.
 
 ## Licença
